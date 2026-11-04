@@ -53,7 +53,7 @@ PAGES = [
     Page("/report", "7.2.2", "完整營養分析", "goals", "/achievements"),
     # 營養紀錄 & 資料庫 Nutrition & Database
     Page("/intake", "8", "今日攝取", "intake", None),
-    Page("/food/<id>", "8.1", "詳細營養含量", "intake", "/intake"),
+    Page("/food/<id>", "8.1", "詳細營養含量", "intake", "/foods"),
     Page("/foods", "10", "營養資料庫", "intake", None),
     # 社交功能 & 病友社群 Social
     Page("/social", "9", "社交", "social", None),

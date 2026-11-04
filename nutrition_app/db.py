@@ -5,6 +5,8 @@
   profiles  個人基本資料（Wireflow 3. 基本資料、11.1 個人設定）
   targets   每日營養目標的歷史紀錄；最新一筆為目前目標
             保留歷史，才能呈現「目標隨時間調整」（構想 3）
+  intake_logs 飲食紀錄（Wireflow 8）：來自營養資料庫或手動輸入
+            營養數值在新增當下就換算好存起來，日後資料庫更新也不影響舊紀錄
 """
 
 import sqlite3
@@ -48,6 +50,26 @@ CREATE TABLE IF NOT EXISTS targets (
     created_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_targets_user ON targets(user_id, id);
+
+CREATE TABLE IF NOT EXISTS intake_logs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    log_date   TEXT    NOT NULL,
+    meal       TEXT    NOT NULL,
+    source     TEXT    NOT NULL CHECK (source IN ('food', 'manual')),
+    food_id    TEXT,
+    name       TEXT    NOT NULL,
+    grams      REAL,
+    kcal       REAL    NOT NULL DEFAULT 0,
+    protein_g  REAL    NOT NULL DEFAULT 0,
+    fat_g      REAL    NOT NULL DEFAULT 0,
+    carbs_g    REAL    NOT NULL DEFAULT 0,
+    fiber_g    REAL    NOT NULL DEFAULT 0,
+    sodium_mg  REAL    NOT NULL DEFAULT 0,
+    sugar_g    REAL    NOT NULL DEFAULT 0,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_intake_user_date ON intake_logs(user_id, log_date);
 """
 
 

@@ -2,7 +2,7 @@
 
 商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
 
-> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊與營養目標計算完成；其他功能頁面目前顯示占位卡片。
+> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄完成；其他功能頁面目前顯示占位卡片。
 > 開發用資料檢查頁：`/dev/data`
 
 ## 啟動方式（Anaconda）
@@ -52,6 +52,14 @@ python app.py
 - 忘記密碼目前只顯示提示訊息，尚未串接寄信服務
 - 營養目標計算與參考依據寫在 `nutrition_app/nutrition.py` 檔案開頭
 
+## 營養資料庫與飲食紀錄（Wireflow 10、8.1、8）
+
+- `/foods`：以名稱、俗名、英文名搜尋食材，可依分類篩選；排序優先「完全符合 → 原型食物 → 平均值樣品」
+- `/food/<id>`：輸入份量即時換算營養（預設為資料庫的每單位重，例如雞蛋 54 g），選擇餐別後加入今日紀錄
+- `/intake`：熱量環形圖、各營養素進度（目標／至少／上限）、超標提醒、依餐別列出紀錄（可刪除），以及手動輸入
+- 紀錄存在 `intake_logs` 資料表，營養數值在新增當下換算後儲存
+- 資料限制：糖為「總糖量」（含天然糖），與添加糖上限比較僅供參考；資料庫缺值的營養素以 0 計算並在頁面提示
+
 ## 新增頁面的方式
 
 1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
@@ -82,6 +90,9 @@ python app.py
 | `nutrition_app/db.py` | SQLite 連線與資料表：`users`、`profiles`、`targets`（保留目標歷史）。 |
 | `nutrition_app/auth.py` | 註冊、登入、登出、密碼雜湊、session。 |
 | `nutrition_app/profiles.py` | 個人資料與營養目標的讀寫。 |
+| `nutrition_app/intake.py` | 飲食紀錄的新增、查詢、刪除與每日加總。 |
+| `nutrition_app/pages/intake.py` | 營養資料庫、詳細營養含量、今日攝取頁面。 |
+| `nutrition_app/callbacks/intake.py` | 搜尋、份量換算、加入紀錄、手動輸入、刪除。 |
 | `nutrition_app/pages/onboarding.py` | 歡迎、登入、註冊、忘記密碼、基本資料頁面。 |
 | `nutrition_app/callbacks/onboarding.py` | 上述表單的送出處理。 |
 | `nutrition_app/time_utils.py` | 營業時間解析（沿用 Demo）。 |

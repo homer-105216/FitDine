@@ -19,6 +19,7 @@
 本系統的建議值以 18 歲以上、無特殊疾病的成人為對象，僅供參考，不取代醫師或營養師建議。
 """
 
+import math
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 
@@ -239,7 +240,24 @@ def summarize_intake(records: list[dict], target: NutritionTarget) -> dict[str, 
     return summary
 
 
+def _number(value) -> float | None:
+    """轉成數字；None、空字串、NaN 視為缺值。"""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(number) else number
+
+
 def nutrients_for_portion(per_100g: dict, grams: float) -> dict:
-    """將資料庫的每 100 克數值換算成實際份量（用於記錄飲食）。"""
+    """將資料庫的每 100 克數值換算成實際份量（用於記錄飲食）。
+
+    資料庫缺值的營養素以 0 計入，另可用 missing_nutrients() 提示使用者。
+    """
     factor = grams / 100
-    return {key: round(float(per_100g.get(key) or 0) * factor, 1) for key in NUTRIENT_RULES}
+    return {key: round((_number(per_100g.get(key)) or 0) * factor, 1) for key in NUTRIENT_RULES}
+
+
+def missing_nutrients(per_100g: dict) -> list[str]:
+    """資料庫中沒有數值的營養素（中文名稱）。"""
+    return [label for key, (label, _unit, _kind) in NUTRIENT_RULES.items() if _number(per_100g.get(key)) is None]

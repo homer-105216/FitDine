@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from dash import dcc, html
 
 from ..components import hub_tiles
+from ..intake import daily_totals
 from ..profiles import get_current_target, get_profile
 
 
@@ -22,9 +23,10 @@ def render(page, params, ctx):
     user_id = ctx.get("user_id")
     profile = get_profile(user_id) if user_id else None
     target = get_current_target(user_id) if user_id else None
-    consumed = 0  # TODO：飲食紀錄完成後改為當日實際攝取
+    consumed = round(daily_totals(user_id)["kcal"]) if user_id else 0
     target_text = f"{target.kcal:,.0f}" if target else "—"
     percent = min(consumed / target.kcal * 100, 100) if target and target.kcal else 0
+    over = bool(target and consumed > target.kcal)
 
     return html.Div(
         [
@@ -40,7 +42,7 @@ def render(page, params, ctx):
                                      className="progress"),
                         ],
                         href="/intake",
-                        className="summary-card",
+                        className="summary-card is-over" if over else "summary-card",
                     ),
                 ],
                 className="home-head",
