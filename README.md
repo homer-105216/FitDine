@@ -1,0 +1,100 @@
+# 健康營養管理系統（Health & Nutrition App）
+
+商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
+
+> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊與營養目標計算完成；其他功能頁面目前顯示占位卡片。
+> 開發用資料檢查頁：`/dev/data`
+
+## 啟動方式（Anaconda）
+
+在 Anaconda Prompt 切到本資料夾後：
+
+```powershell
+# 第一次：建立環境（或在已安裝 Dash 的既有環境執行 pip install -r requirements.txt）
+conda env create -f environment.yml
+conda activate nutrition-app
+
+# 第一次執行（或更新營養原始資料後）：產生食材營養寬表
+python scripts/build_food_table.py
+
+# 啟動 Dash 開發伺服器
+python app.py
+```
+
+啟動後開啟 `http://127.0.0.1:8050`。
+
+## RWD 與 PWA
+
+**RWD（mobile-first）**：網站以 Wireflow 的手機 App 畫面為基準，依螢幕寬度切換版面。
+
+| 寬度 | 版面 |
+| --- | --- |
+| < 768px 手機 | 上方標題列（返回鍵／標題／個人設定）＋ 底部分頁列 |
+| 768–1023px 平板 | 同手機，內容加寬、首頁功能入口改三欄 |
+| ≥ 1024px 桌機 | 左側導覽欄取代底部分頁列 |
+
+登入流程頁（Wireflow 1–3、12）不顯示導覽列。
+
+**PWA**：可「安裝到主畫面」並以 App 模式開啟，離線時仍能開啟外框。
+
+- `pwa/manifest.webmanifest`：名稱、圖示、主題色、捷徑
+- `pwa/sw.js`：Service Worker 快取策略（修改後請把 `CACHE_VERSION` 加 1）
+- `pwa/offline.html`：離線備用頁
+- `assets/pwa.js`：註冊 Service Worker、桌機側欄「安裝 App」按鈕
+- 安裝測試：Chrome／Edge 開啟網站 → 網址列右側的安裝圖示；手機需透過 HTTPS（`localhost` 除外）才能安裝
+
+## 登入註冊與營養目標
+
+- 流程：歡迎 → 註冊（電子郵件＋密碼）→ 基本資料（身體資料、活動量、目標、健康狀況）→ 顯示每日營養建議 → 首頁
+- 未登入只能進入歡迎／登入／註冊／忘記密碼；已登入但未填基本資料會被導向基本資料頁
+- 使用者資料存在 `instance/app.db`（SQLite，第一次啟動自動建立）；密碼以 scrypt 雜湊儲存
+- 登入狀態存在 Flask session，簽章金鑰存在 `instance/secret_key`（或環境變數 `NUTRITION_APP_SECRET`）
+- 忘記密碼目前只顯示提示訊息，尚未串接寄信服務
+- 營養目標計算與參考依據寫在 `nutrition_app/nutrition.py` 檔案開頭
+
+## 新增頁面的方式
+
+1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
+2. 在 `nutrition_app/pages/` 新增或修改對應分區模組的 `render(page, params)`，並在 `pages/__init__.py` 的 `RENDERERS` 登記
+3. 頁面互動（按鈕、表單）寫在 `nutrition_app/callbacks/` 對應模組
+
+## 資料集
+
+| 檔案 | 來源 | 說明 |
+| --- | --- | --- |
+| `datasets/raw/RestaurantList.json` | [餐飲－觀光資訊資料庫](https://data.gov.tw/dataset/7779)（交通部觀光署） | 全台餐飲店家，含經緯度、地址、菜色分類 |
+| `datasets/raw/RestaurantServiceTimeList.json` | 同上 | 店家營業時間 |
+| `datasets/raw/FoodNutrition.json` | [食品營養成分資料集](https://data.gov.tw/dataset/8543)（食藥署） | 長格式，約 23 萬列；檔案 > 100MB，不納入 git |
+| `datasets/processed/foods.csv` | 由 `scripts/build_food_table.py` 產生 | 一個食材一列，營養數值為每 100 克 |
+
+授權：皆為政府資料開放授權條款－第 1 版。
+
+## 程式架構與各檔案用途
+
+| 檔案 | 功用 |
+| --- | --- |
+| `app.py` | 啟動入口，提供 `app`、`server`。 |
+| `nutrition_app/__init__.py` | `create_app()` 工廠，組合頁面、註冊回呼、指定 `assets/` 樣式。 |
+| `nutrition_app/config.py` | 資料路徑、營養欄位對照、健康餐判斷關鍵字、菜色分類名稱。 |
+| `nutrition_app/data/restaurants.py` | 載入觀光資料庫店家，整理欄位並標記 `is_healthy`。 |
+| `nutrition_app/data/foods.py` | 載入食材營養寬表，提供 `search_foods()` 關鍵字查詢。 |
+| `nutrition_app/nutrition.py` | 營養目標計算（BMR／TDEE／三大營養素）、目標調整、當日攝取彙總。 |
+| `nutrition_app/db.py` | SQLite 連線與資料表：`users`、`profiles`、`targets`（保留目標歷史）。 |
+| `nutrition_app/auth.py` | 註冊、登入、登出、密碼雜湊、session。 |
+| `nutrition_app/profiles.py` | 個人資料與營養目標的讀寫。 |
+| `nutrition_app/pages/onboarding.py` | 歡迎、登入、註冊、忘記密碼、基本資料頁面。 |
+| `nutrition_app/callbacks/onboarding.py` | 上述表單的送出處理。 |
+| `nutrition_app/time_utils.py` | 營業時間解析（沿用 Demo）。 |
+| `nutrition_app/routes.py` | 路由表：Wireflow 每個畫面的網址、編號、標題、返回頁，以及導覽項目。 |
+| `nutrition_app/layout.py` | App 外框：側欄（桌機）、標題列、內容區、底部分頁列（手機）。 |
+| `nutrition_app/components.py` | 可重用元件：圖示、導覽列、標題列、首頁功能入口、占位卡片。 |
+| `nutrition_app/pages/` | 各分區頁面內容；目前完成 `home`（首頁 Hub）與 `dev`（資料檢查）。 |
+| `nutrition_app/pwa.py` | PWA：HTML 標頭、manifest／Service Worker／離線頁路由。 |
+| `nutrition_app/figures.py` | Plotly 圖表（待製作）。 |
+| `nutrition_app/callbacks/navigation.py` | 依網址切換頁面內容、標題、返回鍵與導覽高亮。 |
+| `nutrition_app/callbacks/` 其他模組 | 依 Wireflow 功能分區：`onboarding`、`home`、`search_map`、`goals`、`intake`、`social`、`settings`（待製作）。 |
+| `scripts/build_food_table.py` | 將食藥署長格式資料轉成 `foods.csv`（不需安裝 Dash 即可執行）。 |
+| `assets/style.css` | 全域樣式與 RWD 斷點，沿用 Wireflow 綠色系。 |
+| `assets/pwa.js` | 註冊 Service Worker、處理安裝按鈕。 |
+| `assets/icons/` | 介面圖示（SVG）與 App 圖示（PNG）。 |
+| `pwa/` | manifest、Service Worker、離線頁。 |

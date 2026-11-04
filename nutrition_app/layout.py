@@ -1,0 +1,30 @@
+"""應用程式外框（App Shell）。
+
+RWD 版面：
+  - 手機 / 平板（< 1024px）：上方標題列 + 內容 + 底部分頁列，對應 Wireflow 的手機畫面
+  - 桌機（≥ 1024px）：左側導覽欄 + 標題列 + 較寬內容區
+登入流程頁（chrome="auth"）隱藏導覽，內容置中。
+頁面內容由 callbacks/navigation.py 依網址與登入狀態填入 #page-content。
+使用者資料存在伺服器端 SQLite，登入狀態存在 Flask session，因此不需要 dcc.Store。
+"""
+
+from dash import dcc, html
+
+from .components import bottom_nav, side_nav, top_bar
+
+
+def build_layout() -> html.Div:
+    return html.Div(
+        [
+            # refresh=False：由回呼改網址時不重新載入整頁（登入後導向、未登入導回歡迎頁）
+            dcc.Location(id="url", refresh=False),
+            side_nav(),
+            html.Div(
+                [top_bar(), html.Main(id="page-content", className="page")],
+                className="app-body",
+            ),
+            bottom_nav(),
+        ],
+        id="app-shell",
+        className="app-shell chrome-app",
+    )

@@ -1,0 +1,9 @@
+"""資料存取層：各頁面透過這裡取得整理好的 DataFrame。
+
+資料只在第一次呼叫時讀取，之後使用快取，避免每個回呼重複讀檔。
+"""
+
+from .foods import load_foods, search_foods
+from .restaurants import load_restaurants
+
+__all__ = ["load_foods", "search_foods", "load_restaurants"]

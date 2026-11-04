@@ -1,0 +1,10 @@
+# Local Python environment and bytecode
+.venv/
+__pycache__/
+*.py[cod]
+
+# 原始資料檔過大（營養資料 > 100MB），不納入版本控制；請依 README 重新下載
+datasets/raw/FoodNutrition.json
+
+# 使用者資料庫與 session 金鑰
+instance/
