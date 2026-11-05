@@ -21,6 +21,27 @@ DB_FILE = INSTANCE_DIR / "app.db"
 SECRET_KEY_FILE = INSTANCE_DIR / "secret_key"
 SESSION_DAYS = 30
 
+# 自行整理的健康餐店家與菜單（地圖搜尋使用）
+CURATED_DIR = BASE_DIR / "datasets" / "curated"
+PLACES_FILE = CURATED_DIR / "healthy_restaurants.csv"
+MENU_FILE = CURATED_DIR / "menu_items.csv"
+# 臺南市政府衛生局「輔導推動健康餐飲店」（政府資料開放平臺下載，已含經緯度）
+BUREAU_FILE = RAW_DIR / "TainanHealthBureauRestaurants.csv"
+BUREAU_SOURCE_URL = "https://data.gov.tw/dataset/101530"
+BUREAU_DOWNLOADED = "2026-11-05"
+
+# 店家類別：curated＝自行整理的健康餐盒店、bureau＝衛生局輔導健康餐飲店
+PLACE_KINDS = {
+    "box": "健康餐盒",
+    "bureau": "衛生局輔導",
+}
+
+# 地圖預設中心（市政府附近）
+CITY_CENTERS = {
+    "臺南市": (22.9917, 120.2047),
+    "高雄市": (22.6273, 120.3014),
+}
+
 # 前處理後資料（由 scripts/build_food_table.py 產生）
 FOOD_TABLE_FILE = PROCESSED_DIR / "foods.csv"
 

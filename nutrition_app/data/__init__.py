@@ -4,6 +4,8 @@
 """
 
 from .foods import food_categories, get_food, load_foods, search_foods
+from .places import format_distance, get_place, load_places, menu_for, query_places
 from .restaurants import load_restaurants
 
-__all__ = ["food_categories", "get_food", "load_foods", "search_foods", "load_restaurants"]
+__all__ = ["food_categories", "get_food", "load_foods", "search_foods", "load_restaurants",
+           "format_distance", "get_place", "load_places", "menu_for", "query_places"]

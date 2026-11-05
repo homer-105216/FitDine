@@ -740,6 +740,49 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .celebrate-icon.pending { background: #fef3c7; color: #b45309; box-shadow: 0 0 0 12px #fffbeb; }
 
 /* --------------------------------------------------------------------------
+   地圖搜尋（Wireflow 6、6.1、6.2、6.1.1）
+   -------------------------------------------------------------------------- */
+.stack-tight { display: grid; gap: 10px; }
+.search-link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 14px 10px 44px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.map-toolbar { display: flex; align-items: center; gap: 10px; }
+.map-toolbar .category-scroll { flex: 1; min-width: 0; padding-bottom: 0; }
+.map-card { padding: 0; overflow: hidden; }
+.map-graph { height: 52vh; min-height: 320px; }
+.map-graph.map-graph-small { height: 220px; min-height: 0; }
+.notice-card {
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: #fffbeb;
+  color: #92400e;
+  font-size: .88rem;
+}
+.notice-card .icon { flex: none; width: 20px; height: 20px; }
+.place-row { justify-content: flex-start; }
+.place-pin { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+.place-pin .icon { width: 20px; height: 20px; }
+.pin-bureau { background: #fef3c7; color: #d97706; }
+.segmented-3 { grid-template-columns: repeat(3, 1fr); }
+.place-row .food-main { flex: 1; }
+.place-tags { font-size: .76rem; color: var(--accent); font-weight: 600; }
+.place-distance { flex: none; font-size: .85rem; font-weight: 700; color: var(--primary); }
+.info-list { display: grid; }
+.info-row { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.icon-btn-accent { background: var(--accent-soft); color: var(--accent); }
+.icon-btn-accent:hover { background: var(--accent); color: #fff; }
+.menu-row { grid-template-columns: 1fr 44px; }
+
+/* --------------------------------------------------------------------------
    平板 ≥ 768px
    -------------------------------------------------------------------------- */
 @media (min-width: 768px) {
@@ -819,6 +862,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .page { max-width: 1040px; padding: 32px; }
   .hub-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .mod-intake .page, .mod-goals .page { max-width: 760px; }
+  .mod-map .page { max-width: 960px; }
+  .map-graph { height: 60vh; }
+  .map-graph.map-graph-small { height: 260px; }
   .target-grid { grid-template-columns: 1fr 1fr; column-gap: 32px; }
   .field-grid { grid-template-columns: repeat(3, 1fr); }
   .ring { width: 156px; height: 156px; }

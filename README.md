@@ -2,7 +2,7 @@
 
 商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
 
-> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知完成；其他功能頁面目前顯示占位卡片。
+> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知、地圖搜尋完成；其他功能頁面目前顯示占位卡片。
 > 開發用資料檢查頁：`/dev/data`
 
 ## 啟動方式（Anaconda）
@@ -73,6 +73,33 @@ python app.py
 - 首頁「通知」圖示顯示通知數量
 - 打卡、成就、報告（7.2–7.2.2）尚未製作
 
+## 地圖搜尋（Wireflow 6、6.1、6.2、6.1.1）
+
+觀光資訊資料庫在台南、高雄幾乎沒有真正的健康餐店家（被關鍵字標記的多為誤判），
+因此地圖改用自行整理的店家清單：
+
+- `datasets/curated/healthy_restaurants.csv`：台南 16 家、高雄 20 家健康餐店家，整理自愛食記、蕃新聞等網路資料（2026-11-05）
+- `datasets/curated/menu_items.csv`：菜單營養標示；目前只有 1 筆公開資料，其他店家沒有公開營養數值
+- `datasets/raw/TainanHealthBureauRestaurants.csv`：臺南市政府衛生局「輔導推動健康餐飲店」162 家（[政府資料開放平臺](https://data.gov.tw/dataset/101530)，2026-11-05 下載，已含經緯度、高齡友善標記）
+  - 名單包含一般餐廳、飯店、火鍋店等，因此在地圖上與「健康餐盒」分開：綠色為健康餐盒、橘色為衛生局輔導
+  - 更新方式：重新下載後以相同檔名覆蓋即可
+- **第一次使用前**，在 Anaconda 環境執行一次（需要網路，約 1–2 分鐘）補上經緯度：
+
+  ```powershell
+  python scripts/geocode_restaurants.py
+  ```
+
+  使用 OpenStreetMap Nominatim；`geo_precision` 標示定位精確度（門牌／巷弄／路段／店名），找不到的請手動填入
+- 新增店家或菜單：直接編輯上述 CSV（UTF-8），伺服器不用重啟
+
+頁面：
+- `/map`：OpenStreetMap 地圖（不需金鑰），可切換臺南市／高雄市、健康餐盒／衛生局輔導／全部，或按「定位」取得目前位置並依距離排列；點標記進入店家頁
+- `/map/nearby`：全部店家清單，可依城市與類別篩選、依距離或店名排序
+- `/map/search`：以店名、地址、行政區或標籤（例如「舒肥」）搜尋
+- `/restaurant/<id>`：地址、電話、營業時間、Google 地圖導航連結、小地圖；有菜單營養資料時可直接加入今日紀錄
+- 定位只存在瀏覽器分頁（`dcc.Store`），不寫入資料庫；定位需在 `localhost` 或 HTTPS 下使用
+- 營業時間來自網路資料，可能依星期不同，頁面上已註明
+
 ## 新增頁面的方式
 
 1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
@@ -85,6 +112,7 @@ python app.py
 | --- | --- | --- |
 | `datasets/raw/RestaurantList.json` | [餐飲－觀光資訊資料庫](https://data.gov.tw/dataset/7779)（交通部觀光署） | 全台餐飲店家，含經緯度、地址、菜色分類 |
 | `datasets/raw/RestaurantServiceTimeList.json` | 同上 | 店家營業時間 |
+| `datasets/raw/TainanHealthBureauRestaurants.csv` | [臺南市政府衛生局輔導推動健康餐飲店](https://data.gov.tw/dataset/101530) | 162 家，含經緯度、高齡友善標記 |
 | `datasets/raw/FoodNutrition.json` | [食品營養成分資料集](https://data.gov.tw/dataset/8543)（食藥署） | 長格式，約 23 萬列；檔案 > 100MB，不納入 git |
 | `datasets/processed/foods.csv` | 由 `scripts/build_food_table.py` 產生 | 一個食材一列，營養數值為每 100 克 |
 
@@ -109,6 +137,10 @@ python app.py
 | `nutrition_app/goals.py` | 目標達成判斷、通知產生規則。 |
 | `nutrition_app/pages/goals.py` | 營養目標、通知、目標達成頁面。 |
 | `nutrition_app/callbacks/goals.py` | 自訂目標、恢復系統建議、更新體重。 |
+| `nutrition_app/data/places.py` | 健康餐店家與菜單載入、距離計算、篩選搜尋。 |
+| `nutrition_app/pages/search_map.py` | 地圖、附近店家、搜尋店家、店家詳細頁面。 |
+| `nutrition_app/callbacks/search_map.py` | 定位、地圖更新、點擊標記、篩選、菜單加入紀錄。 |
+| `scripts/geocode_restaurants.py` | 以 OpenStreetMap 為店家地址補上經緯度。 |
 | `nutrition_app/pages/onboarding.py` | 歡迎、登入、註冊、忘記密碼、基本資料頁面。 |
 | `nutrition_app/callbacks/onboarding.py` | 上述表單的送出處理。 |
 | `nutrition_app/time_utils.py` | 營業時間解析（沿用 Demo）。 |
@@ -117,7 +149,7 @@ python app.py
 | `nutrition_app/components.py` | 可重用元件：圖示、導覽列、標題列、首頁功能入口、占位卡片。 |
 | `nutrition_app/pages/` | 各分區頁面內容；目前完成 `home`（首頁 Hub）與 `dev`（資料檢查）。 |
 | `nutrition_app/pwa.py` | PWA：HTML 標頭、manifest／Service Worker／離線頁路由。 |
-| `nutrition_app/figures.py` | Plotly 圖表（待製作）。 |
+| `nutrition_app/figures.py` | Plotly 圖表：健康餐店家地圖。 |
 | `nutrition_app/callbacks/navigation.py` | 依網址切換頁面內容、標題、返回鍵與導覽高亮。 |
 | `nutrition_app/callbacks/` 其他模組 | 依 Wireflow 功能分區：`onboarding`、`home`、`search_map`、`goals`、`intake`、`social`、`settings`（待製作）。 |
 | `scripts/build_food_table.py` | 將食藥署長格式資料轉成 `foods.csv`（不需安裝 Dash 即可執行）。 |

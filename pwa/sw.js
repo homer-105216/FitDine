@@ -2,13 +2,15 @@
  * 健康營養管理系統 Service Worker
  *
  * 快取策略：
- *   - Dash 套件 JS、/assets/ 靜態檔：先回快取、背景更新（stale-while-revalidate）
+ *   - /assets/（樣式、圖示、自己寫的 JS）：先走網路，失敗才用快取（network-first）
+ *     開發時常改樣式，先回快取會讓瀏覽器拿到舊的 CSS
+ *   - Dash 套件 JS（/_dash-component-suites/，網址含版本號、內容不會變）：先回快取、背景更新
  *   - 頁面、/_dash-layout、/_dash-dependencies：先走網路，失敗才用快取（network-first）
  *   - /_dash-update-component（回呼，POST）：不處理，離線時互動功能無法使用
  *
  * 修改快取內容或策略時，請把 CACHE_VERSION 加 1，舊快取會在啟用新版時清除。
  */
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE_NAME = `nutrition-app-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -77,7 +79,9 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request, "/offline.html"));
-  } else if (url.pathname.startsWith("/_dash-component-suites/") || url.pathname.startsWith("/assets/")) {
+  } else if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(networkFirst(request));
+  } else if (url.pathname.startsWith("/_dash-component-suites/")) {
     event.respondWith(staleWhileRevalidate(request));
   } else if (url.pathname === "/_dash-layout" || url.pathname === "/_dash-dependencies") {
     event.respondWith(networkFirst(request));
