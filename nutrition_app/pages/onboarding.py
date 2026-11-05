@@ -7,7 +7,7 @@ from datetime import date
 
 from dash import dcc, html
 
-from ..components import icon
+from ..components import choice_group, icon
 from ..config import APP_TITLE
 from ..nutrition import ACTIVITY_LEVELS, GOALS, MIN_AGE, SEXES, macro_energy_ratio
 from ..profiles import get_profile
@@ -104,23 +104,19 @@ def forgot_password() -> html.Section:
     )
 
 
-def profile_form(user_id: int | None) -> html.Section:
-    """基本資料（Wireflow 3）：身體資料、活動量、目標、健康狀況。已有資料時預先帶入。"""
+def profile_form(user_id: int | None, mode: str = "onboarding") -> html.Section:
+    """基本資料（Wireflow 3）與個人設定（Wireflow 11.1）共用的表單。已有資料時預先帶入。
+
+    mode：onboarding 註冊流程／settings 從使用者設定修改
+    """
     existing = get_profile(user_id) if user_id else None
     today = date.today()
     latest_birth = date(today.year - MIN_AGE, today.month, min(today.day, 28))
 
-    def option_cards(options: dict, with_desc: bool):
-        return [
-            {
-                "label": html.Span(
-                    [html.Strong(values[0]), html.Span(values[1], className="option-desc") if with_desc else None],
-                    className="option-text",
-                ),
-                "value": key,
-            }
-            for key, values in options.items()
-        ]
+    activity_options = [
+        (key, html.Span([html.Strong(name), html.Span(desc, className="option-desc")], className="option-text"))
+        for key, (name, desc, _factor) in ACTIVITY_LEVELS.items()
+    ]
 
     form = html.Div(
         [
@@ -128,12 +124,9 @@ def profile_form(user_id: int | None) -> html.Section:
                 [
                     html.Legend("身體資料"),
                     field("姓名或暱稱", text_input("profile-name", "例如：小明", value=existing.name if existing else None)),
-                    field("性別", dcc.RadioItems(
-                        id="profile-sex",
-                        options=[{"label": label, "value": key} for key, label in SEXES.items()],
-                        value=existing.sex if existing else None,
-                        className="segmented", inputClassName="segmented-input", labelClassName="segmented-label",
-                    )),
+                    html.Div([html.Span("性別", className="field-label"),
+                              choice_group("profile-sex", list(SEXES.items()), existing.sex if existing else None)],
+                             className="field"),
                     field("生日", dcc.DatePickerSingle(
                         id="profile-birth",
                         date=existing.birth_date if existing else None,
@@ -156,50 +149,50 @@ def profile_form(user_id: int | None) -> html.Section:
             html.Fieldset(
                 [
                     html.Legend("生活習慣"),
-                    dcc.RadioItems(
-                        id="profile-activity", options=option_cards(ACTIVITY_LEVELS, True),
-                        value=existing.activity_level if existing else None,
-                        className="option-list", inputClassName="option-input", labelClassName="option-card",
-                    ),
+                    choice_group("profile-activity", activity_options,
+                                 existing.activity_level if existing else None, variant="cards"),
                 ],
                 className="form-section",
             ),
             html.Fieldset(
                 [
                     html.Legend("你的目標"),
-                    dcc.RadioItems(
-                        id="profile-goal",
-                        options=[{"label": html.Strong(label), "value": key} for key, (label, *_rest) in GOALS.items()],
-                        value=existing.goal if existing else None,
-                        className="option-list option-row", inputClassName="option-input", labelClassName="option-card",
-                    ),
+                    choice_group("profile-goal", [(key, label) for key, (label, *_rest) in GOALS.items()],
+                                 existing.goal if existing else None),
                 ],
                 className="form-section",
             ),
             html.Fieldset(
                 [
                     html.Legend("健康狀況（選填）"),
-                    dcc.Checklist(
-                        id="profile-health", options=HEALTH_OPTIONS,
-                        value=existing.health_notes if existing else [],
-                        className="chip-select", inputClassName="chip-input", labelClassName="chip-label",
-                    ),
+                    choice_group("profile-health", HEALTH_OPTIONS, existing.health_notes if existing else [],
+                                 multi=True, variant="chips"),
                     html.P("系統建議值不會依疾病調整，有慢性疾病者請遵循醫師或營養師建議。", className="field-hint"),
                 ],
                 className="form-section",
             ),
             error_box("profile-error"),
-            html.Button("下一步", id="profile-submit", className="btn btn-block"),
+            html.Button("下一步" if mode == "onboarding" else "儲存並重新計算目標", id="profile-submit",
+                        className="btn btn-block"),
         ],
         id="profile-form",
     )
+    store = dcc.Store(id="profile-mode", data=mode)
+    if mode == "settings":
+        return html.Section(
+            [store,
+             html.P("儲存後會依新資料重新計算每日營養目標；若目前是自訂目標，會被系統建議取代。",
+                    className="form-message"),
+             form, html.Div(id="profile-result")],
+            className="card stack",
+        )
     return html.Section(
-        [auth_header("user", "基本資料", "幫你計算每日營養目標"), form, html.Div(id="profile-result")],
+        [store, auth_header("user", "基本資料", "幫你計算每日營養目標"), form, html.Div(id="profile-result")],
         className="auth-card auth-card-wide",
     )
 
 
-def target_result(profile, target) -> html.Div:
+def target_result(profile, target, mode: str = "onboarding") -> html.Div:
     """填完基本資料後顯示計算結果（構想 1：客製化飲食目標）。"""
     ratio = macro_energy_ratio(target)
     macro_rows = [
@@ -228,7 +221,9 @@ def target_result(profile, target) -> html.Div:
                 className="result-limits",
             ),
             html.P("之後可在「營養目標」頁自行調整。建議值僅供參考，不取代醫師或營養師建議。", className="field-hint"),
-            dcc.Link("開始使用", href="/", className="btn btn-block"),
+            dcc.Link("開始使用", href="/", className="btn btn-block") if mode == "onboarding" else
+            html.Div([dcc.Link("查看營養目標", href="/goals", className="btn"),
+                      dcc.Link("回到設定", href="/settings", className="btn btn-outline")], className="button-row"),
         ],
         className="result-card",
     )

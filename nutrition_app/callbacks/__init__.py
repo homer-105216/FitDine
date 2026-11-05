@@ -1,6 +1,7 @@
 """集中註冊各功能模組的 Dash 回呼。
 
 navigation  頁面路由：依網址切換內容、標題列與導覽高亮
+choice      選項按鈕組的點擊處理（所有頁面共用）
 其餘模組依 Wireflow v2.1 的功能分區切分（互動功能待製作）：
   onboarding  1–3   歡迎、登入、註冊、忘記密碼、基本資料
   home        5, 12 首頁 Hub、登出
@@ -11,9 +12,9 @@ navigation  頁面路由：依網址切換內容、標題列與導覽高亮
   settings    11    個人設定、帳號綁定、邀請朋友
 """
 
-from . import goals, home, intake, navigation, onboarding, search_map, settings, social
+from . import choice, goals, home, intake, navigation, onboarding, search_map, settings, social
 
 
 def register_callbacks(app):
-    for module in (navigation, onboarding, home, search_map, goals, intake, social, settings):
+    for module in (navigation, choice, onboarding, home, search_map, goals, intake, social, settings):
         module.register_callbacks(app)

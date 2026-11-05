@@ -42,7 +42,8 @@ def side_nav() -> html.Aside:
                 [nav_link(path, label, module, "side-link") for path, label, module in NAV_ITEMS]
                 + [html.Hr(className="side-divider"),
                    nav_link("/foods", "營養資料庫", "intake", "side-link side-link-sub", "database"),
-                   nav_link("/settings", "使用者設定", "settings", "side-link")],
+                   nav_link("/settings", "使用者設定", "settings", "side-link"),
+                   nav_link("/logout", "登出", "logout", "side-link side-logout")],
                 **{"aria-label": "主要導覽"},
             ),
             html.Button([icon("download"), html.Span("安裝 App")], id="pwa-install", className="install-btn"),
@@ -112,4 +113,42 @@ def not_found(pathname: str) -> html.Section:
     return html.Section(
         [html.H2("找不到這個頁面"), html.P(pathname, className="muted"), dcc.Link("回到首頁", href="/", className="btn")],
         className="card placeholder-card",
+    )
+
+
+# --------------------------------------------------------------------------
+# 選項按鈕組（取代 dcc.RadioItems / dcc.Checklist）
+#
+# Dash 4 改版了 RadioItems、Checklist 的 HTML 結構，原本依賴其結構的樣式失效。
+# 這裡改用一般按鈕自己組成，結構固定、樣式不受 Dash 版本影響。
+#   - 目前的值存在 dcc.Store(id=choice_id(group))，其他回呼讀取它的 "data"
+#   - 點擊由 callbacks/choice.py 的 clientside 回呼處理（在瀏覽器執行，不經過伺服器）
+#   - multi=True 為複選，值是清單
+# --------------------------------------------------------------------------
+def choice_id(group: str) -> dict:
+    """選項按鈕組的值所在的 Store id；回呼請用 Input(choice_id("xxx"), "data")。"""
+    return {"type": "choice-value", "group": group}
+
+
+def choice_group(group: str, options, value, *, multi: bool = False, variant: str = "segmented") -> html.Div:
+    """options：值的清單，或 (值, 顯示內容) 的清單。
+
+    variant：segmented 等寬分段／cards 直式卡片／chips 標籤（可換行）／scroll 標籤（橫向捲動）
+    """
+    pairs = [option if isinstance(option, (tuple, list)) else (option, option) for option in options]
+    selected = set(value or []) if multi else {value}
+    buttons = [
+        html.Button(
+            label,
+            id={"type": "choice", "group": group, "value": option_value},
+            n_clicks=0,
+            type="button",
+            className="choice-btn is-selected" if option_value in selected else "choice-btn",
+        )
+        for option_value, label in pairs
+    ]
+    return html.Div(
+        [dcc.Store(id=choice_id(group), data=list(value or []) if multi else value),
+         html.Div(buttons, className=f"choice choice-{variant}", role="group")],
+        className="choice-wrap",
     )

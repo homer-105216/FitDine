@@ -7,7 +7,7 @@ import math
 
 from dash import dcc, html
 
-from ..components import icon
+from ..components import choice_group, icon
 from ..data import food_categories, get_food, search_foods
 from ..intake import MEALS, default_meal, list_logs, today
 from ..nutrition import (
@@ -93,12 +93,7 @@ def food_database() -> html.Div:
                  for word in QUICK_KEYWORDS],
                 className="quick-row",
             ),
-            dcc.RadioItems(
-                id="food-category",
-                options=[{"label": "全部", "value": ""}] + [{"label": c, "value": c} for c in food_categories()],
-                value="",
-                className="category-scroll", inputClassName="chip-input", labelClassName="chip-label",
-            ),
+            choice_group("food-category", [("", "全部")] + food_categories(), "", variant="scroll"),
             html.Div(food_results("", ""), id="food-results"),
             html.P("資料來源：衛生福利部食品藥物管理署「食品營養成分資料集」", className="source-note"),
         ],
@@ -190,9 +185,7 @@ def food_detail(food_id: str) -> html.Div:
             html.Section(
                 [
                     html.Span("餐別", className="field-label"),
-                    dcc.RadioItems(id="food-meal", options=MEALS, value=default_meal(),
-                                   className="segmented segmented-4", inputClassName="segmented-input",
-                                   labelClassName="segmented-label"),
+                    choice_group("food-meal", MEALS, default_meal()),
                     html.Div(id="food-add-error", className="form-error", role="alert"),
                     html.Button("加入今日紀錄", id="food-add", className="btn btn-block"),
                 ],
@@ -308,9 +301,7 @@ def manual_form() -> html.Details:
                     html.Label([html.Span("名稱", className="field-label"),
                                 dcc.Input(id="manual-name", type="text", placeholder="例如：舒肥雞胸便當",
                                           className="text-input")], className="field"),
-                    dcc.RadioItems(id="manual-meal", options=MEALS, value=default_meal(),
-                                   className="segmented segmented-4", inputClassName="segmented-input",
-                                   labelClassName="segmented-label"),
+                    choice_group("manual-meal", MEALS, default_meal()),
                     html.Div([number("manual-kcal", "熱量", "kcal", True), number("manual-protein", "蛋白質", "g")],
                              className="field-row"),
                     html.Div([number("manual-fat", "脂肪", "g"), number("manual-carbs", "碳水", "g")], className="field-row"),

@@ -93,6 +93,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-plus     { --icon: url(/assets/icons/plus.svg); }
 .icon-edit     { --icon: url(/assets/icons/edit.svg); }
 .icon-check    { --icon: url(/assets/icons/check.svg); }
+.icon-copy     { --icon: url(/assets/icons/copy.svg); }
 
 /* --------------------------------------------------------------------------
    App Shell
@@ -388,55 +389,54 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-outline { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-/* 單選：分段按鈕（性別） */
-.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.segmented-label, .option-card, .chip-label { position: relative; cursor: pointer; }
-.segmented-input, .option-input, .chip-input { position: absolute; opacity: 0; pointer-events: none; }
-.segmented-label {
-  display: grid;
-  place-items: center;
-  min-height: 48px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  font-weight: 700;
+/* 選項按鈕組（components.choice_group）
+   segmented 等寬分段：性別、目標、餐別、店家類別、排序
+   cards     直式卡片：活動量
+   chips     標籤可換行：健康狀況（複選）
+   scroll    標籤橫向捲動：食品分類、城市 */
+.choice-wrap { min-width: 0; }
+.choice { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 等寬分段：不論選項數量，自動排成一列等寬欄位 */
+.choice-segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.choice-cards { display: grid; }
+.choice-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
-.segmented-label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--primary); }
+.choice-scroll::-webkit-scrollbar { display: none; }
 
-/* 單選：選項卡（活動量、目標） */
-.option-list { display: grid; gap: 8px; }
-.option-row { grid-template-columns: repeat(3, 1fr); }
-.option-card {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.option-row .option-card { justify-content: center; text-align: center; }
-.option-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.option-text { display: grid; gap: 2px; }
-.option-desc { font-size: .82rem; color: var(--muted); }
-
-/* 複選：標籤（健康狀況） */
-.chip-select { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip-label {
+.choice-btn {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 6px 14px;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--surface);
-  font-size: .9rem;
-  font-weight: 600;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
 }
-.chip-label:has(input:checked) { border-color: var(--accent); background: var(--accent); color: #fff; }
-.segmented-label:has(input:focus-visible),
-.option-card:has(input:focus-visible),
-.chip-label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice-btn:hover { border-color: var(--accent); }
+.choice-btn.is-selected { border-color: var(--accent); background: var(--accent-soft); color: var(--primary); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice-cards .choice-btn { justify-content: flex-start; min-height: 56px; padding: 12px 14px; text-align: left; }
+.choice-chips .choice-btn,
+.choice-scroll .choice-btn { min-height: 40px; padding: 6px 14px; border-radius: 999px; font-size: .9rem; font-weight: 600; }
+.choice-scroll .choice-btn { flex: none; white-space: nowrap; }
+.choice-chips .choice-btn.is-selected,
+.choice-scroll .choice-btn.is-selected { background: var(--accent); color: #fff; box-shadow: none; }
+.option-text { display: grid; gap: 2px; }
+.option-desc { font-size: .82rem; font-weight: 400; color: var(--muted); }
+.choice-btn.is-selected .option-desc { color: var(--primary); }
 
 /* 營養目標計算結果 */
 .result-card { display: grid; gap: 16px; padding: 20px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
@@ -482,17 +482,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .quick-chip:hover { border-color: var(--accent); color: var(--accent); }
 
-/* 分類：手機橫向捲動 */
-.category-scroll {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.category-scroll::-webkit-scrollbar { display: none; }
-.category-scroll .chip-label { flex: none; white-space: nowrap; }
 
 .empty-hint { font-weight: 700; }
 .result-count { font-size: .85rem; margin-bottom: 8px; }
@@ -530,7 +519,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nutrient-row { display: grid; grid-template-columns: 1fr auto 88px; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
 .nutrient-row > :nth-child(n+2) { text-align: right; }
 .nutrient-head { font-size: .78rem; color: var(--muted); font-weight: 700; padding-top: 0; }
-.segmented-4 { grid-template-columns: repeat(4, 1fr); }
 
 /* 今日攝取：熱量環形圖 */
 .date-line { font-weight: 700; }
@@ -754,7 +742,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: var(--muted);
 }
 .map-toolbar { display: flex; align-items: center; gap: 10px; }
-.map-toolbar .category-scroll { flex: 1; min-width: 0; padding-bottom: 0; }
+.map-toolbar .choice-wrap { flex: 1; min-width: 0; }
+.map-toolbar .choice-scroll { padding-bottom: 0; }
 .map-card { padding: 0; overflow: hidden; }
 .map-graph { height: 52vh; min-height: 320px; }
 .map-graph.map-graph-small { height: 220px; min-height: 0; }
@@ -772,7 +761,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .place-pin { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
 .place-pin .icon { width: 20px; height: 20px; }
 .pin-bureau { background: #fef3c7; color: #d97706; }
-.segmented-3 { grid-template-columns: repeat(3, 1fr); }
 .place-row .food-main { flex: 1; }
 .place-tags { font-size: .76rem; color: var(--accent); font-weight: 600; }
 .place-distance { flex: none; font-size: .85rem; font-weight: 700; color: var(--primary); }
@@ -781,6 +769,50 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-btn-accent { background: var(--accent-soft); color: var(--accent); }
 .icon-btn-accent:hover { background: var(--accent); color: #fff; }
 .menu-row { grid-template-columns: 1fr 44px; }
+
+/* --------------------------------------------------------------------------
+   使用者設定（Wireflow 11、11.1–11.3）
+   -------------------------------------------------------------------------- */
+.profile-card { display: flex; align-items: center; gap: 16px; }
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.profile-text { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.profile-text h2 { font-size: 1.25rem; }
+.menu-card { display: grid; padding: 8px 0; }
+.menu-title { padding: 8px 20px 4px; font-size: .82rem; color: var(--muted); }
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 20px;
+}
+.menu-row:hover { background: var(--accent-soft); }
+.menu-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); }
+.menu-icon .icon { width: 20px; height: 20px; }
+.menu-label { flex: 1; font-weight: 700; }
+.menu-arrow { color: var(--muted); font-size: 1.3rem; }
+.source-list { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.9; }
+.btn-danger { background: transparent; color: var(--danger); border: 2px solid #fecdd3; }
+.btn-danger:hover { background: #fff1f2; }
+.btn .icon { width: 20px; height: 20px; }
+.bind-row { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid var(--line); }
+.bind-name { font-weight: 700; }
+.invite-card { padding: 32px 20px; }
+.invite-card .button-row { width: 100%; }
+.invite-icon { background: #fce7f3; color: #db2777; box-shadow: 0 0 0 12px #fdf2f8; }
+.invite-link { width: 100%; text-align: center; color: var(--muted); }
+.side-logout { margin-top: auto; }
 
 /* --------------------------------------------------------------------------
    平板 ≥ 768px
@@ -821,7 +853,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     font-size: 1.05rem;
   }
   .brand-icon { width: 32px; height: 32px; }
-  .side-nav nav { display: flex; flex-direction: column; gap: 4px; }
+  .side-nav nav { display: flex; flex: 1; flex-direction: column; gap: 4px; }   /* 撐滿，讓登出貼底 */
   .side-link {
     display: flex;
     align-items: center;
@@ -861,7 +893,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .top-title { text-align: left; font-size: 1.2rem; }
   .page { max-width: 1040px; padding: 32px; }
   .hub-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .mod-intake .page, .mod-goals .page { max-width: 760px; }
+  .mod-intake .page, .mod-goals .page, .mod-settings .page { max-width: 760px; }
   .mod-map .page { max-width: 960px; }
   .map-graph { height: 60vh; }
   .map-graph.map-graph-small { height: 260px; }

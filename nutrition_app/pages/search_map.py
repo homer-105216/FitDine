@@ -11,23 +11,21 @@ from urllib.parse import quote
 import pandas as pd
 from dash import dcc, html
 
-from ..components import icon
+from ..components import choice_group, icon
 from ..config import CITY_CENTERS, PLACE_KINDS
 from ..data import format_distance, get_place, load_places, menu_for, query_places
 from ..figures import store_map
 from .intake import fmt, search_input
 
-CITY_OPTIONS = [{"label": "臺南市", "value": "臺南市"}, {"label": "高雄市", "value": "高雄市"}]
+CITY_OPTIONS = ["臺南市", "高雄市"]
 NEAR = "near"
-KIND_OPTIONS = [{"label": "健康餐盒", "value": "box"}, {"label": "衛生局輔導", "value": "bureau"},
-                {"label": "全部", "value": "all"}]
+KIND_OPTIONS = [("all", "全部"), ("box", "健康餐盒"), ("bureau", "衛生局輔導")]
 BUREAU_NOTE = ("此店家列於臺南市政府衛生局「輔導推動健康餐飲店」名單。名單包含一般餐廳，"
                "不代表每道餐點都經過營養設計，點餐時仍可參考今日營養目標。")
 
 
-def kind_filter(id_: str, value: str = "box") -> dcc.RadioItems:
-    return dcc.RadioItems(id=id_, options=KIND_OPTIONS, value=value, className="segmented segmented-3",
-                          inputClassName="segmented-input", labelClassName="segmented-label")
+def kind_filter(group: str, value: str = "box") -> html.Div:
+    return choice_group(group, KIND_OPTIONS, value)
 
 
 def kind_value(kind: str | None) -> str | None:
@@ -117,12 +115,7 @@ def map_page() -> html.Div:
                      href="/map/search", className="search-bar search-link"),
             html.Div(
                 [
-                    dcc.RadioItems(
-                        id="map-city",
-                        options=[{"label": "我的附近", "value": NEAR}] + CITY_OPTIONS,
-                        value="臺南市",
-                        className="category-scroll", inputClassName="chip-input", labelClassName="chip-label",
-                    ),
+                    choice_group("map-city", [(NEAR, "我的附近")] + CITY_OPTIONS, "臺南市", variant="scroll"),
                     html.Button([icon("map"), html.Span("定位")], id="locate-btn", className="btn btn-small"),
                 ],
                 className="map-toolbar",
@@ -151,13 +144,9 @@ def map_page() -> html.Div:
 def nearby_page() -> html.Div:
     return html.Div(
         [
-            dcc.RadioItems(id="nearby-city", options=[{"label": "全部", "value": ""}] + CITY_OPTIONS, value="",
-                           className="category-scroll", inputClassName="chip-input", labelClassName="chip-label"),
+            choice_group("nearby-city", [("", "全部")] + CITY_OPTIONS, "", variant="scroll"),
             kind_filter("nearby-kind"),
-            dcc.RadioItems(id="nearby-sort",
-                           options=[{"label": "依距離", "value": "distance"}, {"label": "依店名", "value": "name"}],
-                           value="distance", className="segmented", inputClassName="segmented-input",
-                           labelClassName="segmented-label"),
+            choice_group("nearby-sort", [("distance", "依距離"), ("name", "依店名")], "distance"),
             html.Div(place_list(query_places(kind="box")), id="nearby-list"),
             html.P(HOURS_NOTE, className="field-hint"),
         ],

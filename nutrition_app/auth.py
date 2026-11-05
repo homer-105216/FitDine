@@ -36,10 +36,8 @@ def normalize_email(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
-def validate_signup(email: str, password: str, confirm: str) -> list[str]:
+def validate_password(password: str, confirm: str) -> list[str]:
     errors = []
-    if not EMAIL_PATTERN.match(email):
-        errors.append("請輸入有效的電子郵件")
     if len(password) < PASSWORD_MIN_LENGTH:
         errors.append(f"密碼至少 {PASSWORD_MIN_LENGTH} 個字元")
     elif not (re.search(r"[A-Za-z]", password) and re.search(r"\d", password)):
@@ -47,6 +45,11 @@ def validate_signup(email: str, password: str, confirm: str) -> list[str]:
     if password != confirm:
         errors.append("兩次輸入的密碼不一致")
     return errors
+
+
+def validate_signup(email: str, password: str, confirm: str) -> list[str]:
+    errors = [] if EMAIL_PATTERN.match(email) else ["請輸入有效的電子郵件"]
+    return errors + validate_password(password, confirm)
 
 
 def register(email: str, password: str, confirm: str) -> tuple[int | None, list[str]]:
@@ -112,3 +115,25 @@ def get_email(user_id: int) -> str | None:
     with transaction() as connection:
         row = connection.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
     return row["email"] if row else None
+
+
+def change_password(user_id: int, current: str, new: str, confirm: str) -> list[str]:
+    """修改密碼（Wireflow 11.2）；成功回傳空清單。"""
+    with transaction() as connection:
+        row = connection.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None or not check_password_hash(row["password_hash"], current or ""):
+        return ["目前的密碼不正確"]
+    errors = validate_password(new or "", confirm or "")
+    if not errors and new == current:
+        errors.append("新密碼不能與目前的密碼相同")
+    if errors:
+        return errors
+    with transaction() as connection:
+        connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user_id))
+    return []
+
+
+def get_created_date(user_id: int) -> str:
+    with transaction() as connection:
+        row = connection.execute("SELECT created_at FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row["created_at"][:10] if row else ""

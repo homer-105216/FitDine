@@ -2,7 +2,7 @@
 
 商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
 
-> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知、地圖搜尋完成；其他功能頁面目前顯示占位卡片。
+> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知、地圖搜尋、使用者設定與登出完成；社交功能（9）與打卡成就（7.2）目前顯示占位卡片。
 > 開發用資料檢查頁：`/dev/data`
 
 ## 啟動方式（Anaconda）
@@ -100,6 +100,14 @@ python app.py
 - 定位只存在瀏覽器分頁（`dcc.Store`），不寫入資料庫；定位需在 `localhost` 或 HTTPS 下使用
 - 營業時間來自網路資料，可能依星期不同，頁面上已註明
 
+## 使用者設定與登出（Wireflow 11、11.1–11.3、12）
+
+- `/settings`：個人資料摘要、帳號與健康相關入口、資料來源與使用說明、登出
+- `/settings/profile`：修改身體資料、活動量、目標、健康狀況（與註冊時的基本資料表單共用），儲存後重新計算營養目標
+- `/settings/accounts`：登入帳號資訊、修改密碼；Google／Apple 綁定標示「尚未開放」
+- `/settings/invite`：複製連結、系統分享（Web Share API）、LINE、Email；本機執行時提醒朋友無法從其他裝置開啟
+- 登出：設定頁底部按鈕，以及桌機側欄底部；清除登入狀態後回到歡迎頁
+
 ## 新增頁面的方式
 
 1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
@@ -146,10 +154,13 @@ python app.py
 | `nutrition_app/time_utils.py` | 營業時間解析（沿用 Demo）。 |
 | `nutrition_app/routes.py` | 路由表：Wireflow 每個畫面的網址、編號、標題、返回頁，以及導覽項目。 |
 | `nutrition_app/layout.py` | App 外框：側欄（桌機）、標題列、內容區、底部分頁列（手機）。 |
-| `nutrition_app/components.py` | 可重用元件：圖示、導覽列、標題列、首頁功能入口、占位卡片。 |
+| `nutrition_app/components.py` | 可重用元件：圖示、導覽列、標題列、首頁功能入口、占位卡片、選項按鈕組 `choice_group`（取代 Dash 4 改版後樣式失效的 RadioItems／Checklist；回呼讀取 `Input(choice_id("名稱"), "data")`）。 |
 | `nutrition_app/pages/` | 各分區頁面內容；目前完成 `home`（首頁 Hub）與 `dev`（資料檢查）。 |
 | `nutrition_app/pwa.py` | PWA：HTML 標頭、manifest／Service Worker／離線頁路由。 |
 | `nutrition_app/figures.py` | Plotly 圖表：健康餐店家地圖。 |
+| `nutrition_app/callbacks/choice.py` | 選項按鈕組的點擊處理（瀏覽器端執行，所有頁面共用）。 |
+| `nutrition_app/pages/settings.py` | 使用者設定、帳號與安全、邀請朋友頁面。 |
+| `nutrition_app/callbacks/settings.py` | 修改密碼、複製與分享邀請連結。 |
 | `nutrition_app/callbacks/navigation.py` | 依網址切換頁面內容、標題、返回鍵與導覽高亮。 |
 | `nutrition_app/callbacks/` 其他模組 | 依 Wireflow 功能分區：`onboarding`、`home`、`search_map`、`goals`、`intake`、`social`、`settings`（待製作）。 |
 | `scripts/build_food_table.py` | 將食藥署長格式資料轉成 `foods.csv`（不需安裝 Dash 即可執行）。 |

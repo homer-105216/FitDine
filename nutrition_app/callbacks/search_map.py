@@ -3,6 +3,7 @@
 from dash import ALL, Input, Output, State, dcc, html, no_update
 
 from .. import auth
+from ..components import choice_id
 from ..data import get_place, menu_for, query_places
 from ..intake import add_log, default_meal
 from ..pages.search_map import kind_value, known, map_view, place_list, search_results
@@ -19,7 +20,9 @@ function (n_clicks) {
             window.dash_clientside.set_props("user-location", {
                 data: {lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy}
             });
-            window.dash_clientside.set_props("map-city", {value: "near"});
+            // 切換到「我的附近」：模擬點擊該選項按鈕（id 為 Dash 依鍵名排序後的 JSON 字串）
+            var nearButton = document.getElementById('{"group":"map-city","type":"choice","value":"near"}');
+            if (nearButton && !nearButton.classList.contains("is-selected")) { nearButton.click(); }
             window.dash_clientside.set_props("locate-status", {
                 children: "已取得你的位置（誤差約 " + Math.round(pos.coords.accuracy) + " 公尺）"
             });
@@ -49,8 +52,8 @@ def register_callbacks(app):
         Output("map-graph", "figure"),
         Output("map-list", "children"),
         Output("map-heading", "children"),
-        Input("map-city", "value"),
-        Input("map-kind", "value"),
+        Input(choice_id("map-city"), "data"),
+        Input(choice_id("map-kind"), "data"),
         Input("user-location", "data"),
     )
     def update_map(city, kind, location):
@@ -71,9 +74,9 @@ def register_callbacks(app):
     # ---------------- 6.1 附近店家 ----------------
     @app.callback(
         Output("nearby-list", "children"),
-        Input("nearby-city", "value"),
-        Input("nearby-kind", "value"),
-        Input("nearby-sort", "value"),
+        Input(choice_id("nearby-city"), "data"),
+        Input(choice_id("nearby-kind"), "data"),
+        Input(choice_id("nearby-sort"), "data"),
         Input("user-location", "data"),
     )
     def update_nearby(city, kind, sort, location):

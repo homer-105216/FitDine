@@ -8,6 +8,7 @@ from datetime import date
 from dash import Input, Output, State, html, no_update
 
 from .. import auth
+from ..components import choice_id
 from ..nutrition import UserProfile, calculate_daily_target, validate_profile
 from ..pages.onboarding import target_result
 from ..profiles import has_profile, save_profile, save_target
@@ -79,16 +80,17 @@ def register_callbacks(app):
         Output("profile-result", "children"),
         Input("profile-submit", "n_clicks"),
         State("profile-name", "value"),
-        State("profile-sex", "value"),
+        State(choice_id("profile-sex"), "data"),
         State("profile-birth", "date"),
         State("profile-height", "value"),
         State("profile-weight", "value"),
-        State("profile-activity", "value"),
-        State("profile-goal", "value"),
-        State("profile-health", "value"),
+        State(choice_id("profile-activity"), "data"),
+        State(choice_id("profile-goal"), "data"),
+        State(choice_id("profile-health"), "data"),
+        State("profile-mode", "data"),
         prevent_initial_call=True,
     )
-    def submit_profile(_clicks, name, sex, birth, height, weight, activity, goal, health):
+    def submit_profile(_clicks, name, sex, birth, height, weight, activity, goal, health, mode):
         user_id = auth.current_user_id()
         if user_id is None:
             return error_list(["登入已逾時，請重新登入"]), no_update, no_update
@@ -112,4 +114,4 @@ def register_callbacks(app):
         target = calculate_daily_target(profile)
         save_profile(user_id, profile)
         save_target(user_id, target, source="auto")
-        return None, {"display": "none"}, target_result(profile, target)
+        return None, {"display": "none"}, target_result(profile, target, mode or "onboarding")

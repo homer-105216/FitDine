@@ -65,7 +65,7 @@ PAGES = [
     # 使用者設定 User Setting
     Page("/settings", "11", "使用者設定", "settings", None),
     Page("/settings/profile", "11.1", "個人設定", "settings", "/settings"),
-    Page("/settings/accounts", "11.2", "帳號綁定", "settings", "/settings"),
+    Page("/settings/accounts", "11.2", "帳號與安全", "settings", "/settings"),
     Page("/settings/invite", "11.3", "邀請朋友", "settings", "/settings"),
     # 登出
     Page("/logout", "12", "登出", "logout", None, "auth"),

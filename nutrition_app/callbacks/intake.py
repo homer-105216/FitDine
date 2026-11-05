@@ -3,6 +3,7 @@
 from dash import ALL, Input, Output, State, ctx, no_update
 
 from .. import auth
+from ..components import choice_id
 from ..data import get_food
 from ..intake import MEALS, add_log, delete_log
 from ..nutrition import nutrients_for_portion
@@ -37,7 +38,7 @@ def register_callbacks(app):
     @app.callback(
         Output("food-results", "children"),
         Input("food-search", "value"),
-        Input("food-category", "value"),
+        Input(choice_id("food-category"), "data"),
         prevent_initial_call=True,
     )
     def update_food_results(keyword, category):
@@ -78,7 +79,7 @@ def register_callbacks(app):
         Input("food-add", "n_clicks"),
         State("food-id", "data"),
         State("food-grams", "value"),
-        State("food-meal", "value"),
+        State(choice_id("food-meal"), "data"),
         prevent_initial_call=True,
     )
     def add_food(_clicks, food_id, grams, meal):
@@ -106,7 +107,7 @@ def register_callbacks(app):
         Output("manual-error", "children"),
         Input("manual-submit", "n_clicks"),
         State("manual-name", "value"),
-        State("manual-meal", "value"),
+        State(choice_id("manual-meal"), "data"),
         State("manual-kcal", "value"),
         State("manual-protein", "value"),
         State("manual-fat", "value"),
