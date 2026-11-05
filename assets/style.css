@@ -92,6 +92,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-trash    { --icon: url(/assets/icons/trash.svg); }
 .icon-plus     { --icon: url(/assets/icons/plus.svg); }
 .icon-edit     { --icon: url(/assets/icons/edit.svg); }
+.icon-check    { --icon: url(/assets/icons/check.svg); }
 
 /* --------------------------------------------------------------------------
    App Shell
@@ -293,6 +294,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .hub-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(31, 42, 36, .1); }
 .tile-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 48px;
@@ -625,6 +627,119 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .manual-body { padding: 0 20px 20px; }
 
 /* --------------------------------------------------------------------------
+   營養目標（Wireflow 7、7.1、7.1.1）
+   -------------------------------------------------------------------------- */
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+}
+.section-head-inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.section-head-inline h3, .card > h3 { font-size: 1.05rem; }
+.card > h3 { margin-bottom: 12px; }
+.small { font-size: .82rem; }
+
+.achieved-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--accent), #0f8a69);
+  color: #fff;
+  font-weight: 700;
+}
+.achieved-banner .link { margin-left: auto; color: #fff; text-decoration: underline; }
+
+/* 最近 7 天長條圖 */
+.week-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; }
+.week-col { display: grid; justify-items: center; gap: 6px; }
+.week-value { font-size: .72rem; color: var(--muted); font-weight: 700; }
+.week-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 36px;
+  height: 120px;
+  border-radius: 8px;
+  background: #eef3ef;
+  overflow: hidden;
+}
+/* 目標線：高度 1.5 倍為滿格，因此 100% 位於 2/3 */
+.week-track::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 66.6%;
+  border-top: 2px dashed rgba(46, 94, 62, .45);
+}
+.week-fill { width: 100%; border-radius: 8px 8px 0 0; background: #9fd8c3; }
+.week-fill.status-reached { background: var(--accent); }
+.week-fill.status-over { background: var(--danger); }
+.week-day { font-size: .8rem; font-weight: 700; color: var(--muted); }
+
+.target-grid { display: grid; grid-template-columns: 1fr; }
+.target-row { display: grid; grid-template-columns: 1fr auto 40px; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.target-row > :last-child { text-align: right; font-size: .78rem; }
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.button-row .btn { margin-top: 0; }
+.history-list { display: grid; }
+.history-row { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
+.history-row:last-child { border-bottom: 0; }
+.history-row strong { text-align: right; }
+
+/* 通知 */
+.note-list { display: grid; gap: 10px; }
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.note-row-achieved { background: #ecfdf5; }
+.note-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; }
+.note-icon .icon { width: 22px; height: 22px; }
+.note-achieved { background: var(--accent); color: #fff; }
+.note-warning { background: #fff1f2; color: var(--danger); }
+.note-reminder { background: #fef3c7; color: #b45309; }
+.note-streak { background: var(--accent-soft); color: var(--accent); }
+
+/* 達成頁 */
+.celebrate { display: grid; justify-items: center; gap: 12px; padding: 40px 24px; text-align: center; }
+.celebrate h2 { font-size: 1.5rem; color: var(--primary); }
+.celebrate ul { margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.celebrate-icon {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 12px var(--accent-soft);
+}
+.celebrate-icon .icon { width: 52px; height: 52px; }
+.celebrate-icon.pending { background: #fef3c7; color: #b45309; box-shadow: 0 0 0 12px #fffbeb; }
+
+/* --------------------------------------------------------------------------
    平板 ≥ 768px
    -------------------------------------------------------------------------- */
 @media (min-width: 768px) {
@@ -703,7 +818,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .top-title { text-align: left; font-size: 1.2rem; }
   .page { max-width: 1040px; padding: 32px; }
   .hub-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .mod-intake .page { max-width: 760px; }
+  .mod-intake .page, .mod-goals .page { max-width: 760px; }
+  .target-grid { grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .field-grid { grid-template-columns: repeat(3, 1fr); }
   .ring { width: 156px; height: 156px; }
   .ring-center { width: 124px; height: 124px; }
 

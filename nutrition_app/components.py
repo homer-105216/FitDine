@@ -88,13 +88,17 @@ def page_placeholder(page: Page, params: dict | None = None, ctx: dict | None = 
     )
 
 
-def hub_tiles() -> html.Div:
-    """首頁 Hub 的六個功能入口（Wireflow 5）。"""
+def hub_tiles(badges: dict | None = None) -> html.Div:
+    """首頁 Hub 的六個功能入口（Wireflow 5）；badges 為 {網址: 數字}，顯示在圖示右上角。"""
     icons = {"/notifications": "bell", "/foods": "database"}
+    badges = badges or {}
     return html.Div(
         [
             dcc.Link(
-                [html.Span(icon(icons.get(path, MODULE_ICONS[module])), className="tile-icon"), html.Span(label)],
+                [html.Span([icon(icons.get(path, MODULE_ICONS[module])),
+                            html.Span(str(badges[path]), className="badge") if badges.get(path) else None],
+                           className="tile-icon"),
+                 html.Span(label)],
                 href=path,
                 className=f"hub-tile mod-{module}",
             )

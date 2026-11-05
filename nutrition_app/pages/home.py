@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from dash import dcc, html
 
 from ..components import hub_tiles
+from ..goals import build_notifications
 from ..intake import daily_totals
 from ..profiles import get_current_target, get_profile
 
@@ -47,7 +48,7 @@ def render(page, params, ctx):
                 ],
                 className="home-head",
             ),
-            hub_tiles(),
+            hub_tiles({"/notifications": len(build_notifications(user_id, target))} if target else None),
         ],
         className="home",
     )

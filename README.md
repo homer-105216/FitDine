@@ -2,7 +2,7 @@
 
 商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
 
-> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄完成；其他功能頁面目前顯示占位卡片。
+> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知完成；其他功能頁面目前顯示占位卡片。
 > 開發用資料檢查頁：`/dev/data`
 
 ## 啟動方式（Anaconda）
@@ -60,6 +60,19 @@ python app.py
 - 紀錄存在 `intake_logs` 資料表，營養數值在新增當下換算後儲存
 - 資料限制：糖為「總糖量」（含天然糖），與添加糖上限比較僅供參考；資料庫缺值的營養素以 0 計算並在頁面提示
 
+## 營養目標與通知（Wireflow 7、7.1、7.1.1）
+
+- `/goals`：今日各營養素進度、最近 7 天熱量達成率、目前目標與來源（系統建議／自訂）
+  - 調整目標：自行輸入各營養素目標（有合理範圍檢查；三大營養素熱量與總熱量差距過大時提醒）
+  - 恢復系統建議：依個人資料重新計算
+  - 更新體重：依新體重重新計算目標（構想 3：目標隨時間調整）
+  - 目標變更紀錄：所有目標都保留在 `targets` 資料表
+- `/notifications`：依當天紀錄與時間即時產生，不另外儲存
+  - 目標達成、熱量或鈉／糖超過上限、某一餐超過時間未記錄、傍晚後蛋白質不足 70%、本週記錄天數
+- `/goals/achieved`：達成條件為熱量在目標 ±10%、蛋白質達標、且沒有營養素超過上限
+- 首頁「通知」圖示顯示通知數量
+- 打卡、成就、報告（7.2–7.2.2）尚未製作
+
 ## 新增頁面的方式
 
 1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
@@ -93,6 +106,9 @@ python app.py
 | `nutrition_app/intake.py` | 飲食紀錄的新增、查詢、刪除與每日加總。 |
 | `nutrition_app/pages/intake.py` | 營養資料庫、詳細營養含量、今日攝取頁面。 |
 | `nutrition_app/callbacks/intake.py` | 搜尋、份量換算、加入紀錄、手動輸入、刪除。 |
+| `nutrition_app/goals.py` | 目標達成判斷、通知產生規則。 |
+| `nutrition_app/pages/goals.py` | 營養目標、通知、目標達成頁面。 |
+| `nutrition_app/callbacks/goals.py` | 自訂目標、恢復系統建議、更新體重。 |
 | `nutrition_app/pages/onboarding.py` | 歡迎、登入、註冊、忘記密碼、基本資料頁面。 |
 | `nutrition_app/callbacks/onboarding.py` | 上述表單的送出處理。 |
 | `nutrition_app/time_utils.py` | 營業時間解析（沿用 Demo）。 |

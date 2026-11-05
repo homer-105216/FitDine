@@ -77,3 +77,13 @@ def get_target_history(user_id: int) -> list[dict]:
             "SELECT * FROM targets WHERE user_id = ? ORDER BY id", (user_id,)
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def update_weight(user_id: int, weight_kg: float) -> UserProfile | None:
+    """更新體重（構想 3：目標隨身體狀況調整），回傳更新後的個人資料。"""
+    with transaction() as connection:
+        connection.execute(
+            "UPDATE profiles SET weight_kg = ?, updated_at = datetime('now', 'localtime') WHERE user_id = ?",
+            (weight_kg, user_id),
+        )
+    return get_profile(user_id)

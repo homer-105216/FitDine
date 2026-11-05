@@ -9,13 +9,14 @@ navigation 回呼依路由表（routes.py）呼叫對應模組；尚未製作的
 """
 
 from ..components import page_placeholder
-from . import dev, home, intake, onboarding
+from . import dev, goals, home, intake, onboarding
 
 # module 名稱 → render 函式；未列出的分區使用占位頁
 RENDERERS = {
     "onboarding": onboarding.render,
     "home": home.render,
     "intake": intake.render,
+    "goals": goals.render,
     "dev": dev.render,
 }
 

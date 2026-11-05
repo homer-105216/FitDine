@@ -1,6 +1,6 @@
 """飲食紀錄的存取（Wireflow 8 今日攝取、8.1 加入今日紀錄）。"""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .db import transaction
@@ -66,3 +66,26 @@ def daily_totals(user_id: int, log_date: date | None = None) -> dict:
         for key in NUTRIENT_KEYS:
             totals[key] += log[key] or 0
     return totals
+
+
+def daily_series(user_id: int, days: int = 7, end: date | None = None) -> list[tuple[date, dict, int]]:
+    """最近 N 天每天的營養加總：[(日期, 加總, 紀錄筆數), ...]，由舊到新。"""
+    end = end or today()
+    start = end - timedelta(days=days - 1)
+    with transaction() as connection:
+        rows = connection.execute(
+            f"""
+            SELECT log_date, COUNT(*) AS n, {", ".join(f"SUM({key}) AS {key}" for key in NUTRIENT_KEYS)}
+            FROM intake_logs WHERE user_id = ? AND log_date BETWEEN ? AND ?
+            GROUP BY log_date
+            """,
+            (user_id, start.isoformat(), end.isoformat()),
+        ).fetchall()
+    by_date = {row["log_date"]: row for row in rows}
+    series = []
+    for offset in range(days):
+        day = start + timedelta(days=offset)
+        row = by_date.get(day.isoformat())
+        totals = {key: (row[key] or 0.0) if row else 0.0 for key in NUTRIENT_KEYS}
+        series.append((day, totals, row["n"] if row else 0))
+    return series
