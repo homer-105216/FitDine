@@ -815,6 +815,28 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .side-logout { margin-top: auto; }
 
 /* --------------------------------------------------------------------------
+   交友系統（Wireflow 9、9.1）
+   -------------------------------------------------------------------------- */
+.code-row { display: flex; align-items: center; gap: 8px; }
+.icon-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-left: 0; }
+.icon-link .icon { width: 18px; height: 18px; }
+.friend-code { font-size: 1.8rem; letter-spacing: .18em; color: var(--primary); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+.add-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.add-row .btn { margin-top: 0; }
+.avatar-sm { width: 40px; height: 40px; font-size: 1rem; }
+.person-row { display: flex; align-items: center; gap: 12px; min-height: 60px; border-bottom: 1px solid var(--line); }
+.person-row:last-child { border-bottom: 0; }
+.person-row .food-main { flex: 1; }
+.row-actions { display: flex; gap: 6px; flex: none; }
+.row-actions .btn { margin-top: 0; }
+.btn-quiet { border-color: var(--line); color: var(--muted); }
+.rank-list { display: grid; gap: 14px; }
+.rank-row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; }
+.rank-row.is-me { background: var(--accent-soft); }
+.rank-pos { flex: none; width: 32px; font-size: 1.3rem; font-weight: 800; text-align: center; color: var(--muted); }
+.rank-main { flex: 1; display: grid; gap: 4px; min-width: 0; }
+
+/* --------------------------------------------------------------------------
    平板 ≥ 768px
    -------------------------------------------------------------------------- */
 @media (min-width: 768px) {
@@ -893,7 +915,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .top-title { text-align: left; font-size: 1.2rem; }
   .page { max-width: 1040px; padding: 32px; }
   .hub-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .mod-intake .page, .mod-goals .page, .mod-settings .page { max-width: 760px; }
+  .mod-intake .page, .mod-goals .page, .mod-settings .page, .mod-social .page { max-width: 760px; }
   .mod-map .page { max-width: 960px; }
   .map-graph { height: 60vh; }
   .map-graph.map-graph-small { height: 260px; }

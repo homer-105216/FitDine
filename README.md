@@ -2,7 +2,7 @@
 
 商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
 
-> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知、地圖搜尋、使用者設定與登出完成；社交功能（9）與打卡成就（7.2）目前顯示占位卡片。
+> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知、地圖搜尋、使用者設定與登出、交友系統完成；打卡成就（7.2）目前顯示占位卡片。
 > 開發用資料檢查頁：`/dev/data`
 
 ## 啟動方式（Anaconda）
@@ -108,6 +108,17 @@ python app.py
 - `/settings/invite`：複製連結、系統分享（Web Share API）、LINE、Email；本機執行時提醒朋友無法從其他裝置開啟
 - 登出：設定頁底部按鈕，以及桌機側欄底部；清除登入狀態後回到歡迎頁
 
+## 交友系統（Wireflow 9、9.1）
+
+社交功能只做交友系統；家人偵測（9.2）、週記（9.3）、病友社群（9.4）不在本次範圍。
+
+- `/social`：我的好友代碼（可複製）、以好友代碼或 Email 加好友、好友邀請（接受／婉拒）、好友列表（移除）、等待回覆（取消）、本週排名預覽
+  - 雙方互相邀請時自動成為好友；首頁「好友」圖示顯示待回覆的邀請數
+- `/social/ranking`：我與好友的本週排名
+  - 本週分數＝最近 7 天每日分數平均（未記錄為 0）；每日分數＝熱量接近度與蛋白質達成度各半
+- 隱私：好友只看得到名字、本週分數與記錄天數，看不到飲食明細與身體資料
+- 資料表 `friendships`；`users` 新增 `friend_code` 欄位（舊資料庫啟動時自動補上）
+
 ## 新增頁面的方式
 
 1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
@@ -161,6 +172,9 @@ python app.py
 | `nutrition_app/callbacks/choice.py` | 選項按鈕組的點擊處理（瀏覽器端執行，所有頁面共用）。 |
 | `nutrition_app/pages/settings.py` | 使用者設定、帳號與安全、邀請朋友頁面。 |
 | `nutrition_app/callbacks/settings.py` | 修改密碼、複製與分享邀請連結。 |
+| `nutrition_app/friends.py` | 好友代碼、好友邀請與關係、本週分數與排名規則。 |
+| `nutrition_app/pages/social.py` | 好友、好友排名頁面。 |
+| `nutrition_app/callbacks/social.py` | 加好友、回覆／取消邀請、移除好友、複製好友代碼。 |
 | `nutrition_app/callbacks/navigation.py` | 依網址切換頁面內容、標題、返回鍵與導覽高亮。 |
 | `nutrition_app/callbacks/` 其他模組 | 依 Wireflow 功能分區：`onboarding`、`home`、`search_map`、`goals`、`intake`、`social`、`settings`（待製作）。 |
 | `scripts/build_food_table.py` | 將食藥署長格式資料轉成 `foods.csv`（不需安裝 Dash 即可執行）。 |

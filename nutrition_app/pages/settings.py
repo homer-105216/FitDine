@@ -59,7 +59,8 @@ def settings_home(user_id: int) -> html.Div:
                 [html.H3("帳號", className="menu-title"),
                  menu_item("/settings/profile", "user", "個人設定", "身體資料、目標"),
                  menu_item("/settings/accounts", "settings", "帳號與安全", "密碼、帳號綁定"),
-                 menu_item("/settings/invite", "social", "邀請朋友")],
+                 menu_item("/social", "social", "好友", "好友代碼、邀請"),
+                 menu_item("/settings/invite", "social", "邀請朋友使用")],
                 className="card menu-card",
             ),
             html.Section(

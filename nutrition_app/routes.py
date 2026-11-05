@@ -24,7 +24,7 @@ MODULES = {
     "map": ("地圖搜尋", "#0ea5e9"),
     "goals": ("營養目標 & 打卡", "#f59e0b"),
     "intake": ("營養紀錄 & 資料庫", "#22c55e"),
-    "social": ("社交功能 & 病友社群", "#ec4899"),
+    "social": ("好友", "#ec4899"),
     "settings": ("使用者設定", "#64748b"),
     "logout": ("登出", "#ef4444"),
     "dev": ("開發工具", "#94a3b8"),
@@ -55,13 +55,9 @@ PAGES = [
     Page("/intake", "8", "今日攝取", "intake", None),
     Page("/food/<id>", "8.1", "詳細營養含量", "intake", "/foods"),
     Page("/foods", "10", "營養資料庫", "intake", None),
-    # 社交功能 & 病友社群 Social
-    Page("/social", "9", "社交", "social", None),
+    # 社交功能 Social：只做交友系統（Wireflow 9.2 家人偵測、9.3 週記、9.4 病友社群不在範圍內）
+    Page("/social", "9", "好友", "social", None),
     Page("/social/ranking", "9.1", "好友排名", "social", "/social"),
-    Page("/social/family", "9.2", "家人偵測", "social", "/social"),
-    Page("/social/journal", "9.3", "使用者週記", "social", "/social"),
-    Page("/community", "9.4", "病友社群", "social", "/social"),
-    Page("/community/<id>", "9.4.1", "詳細聊天室", "social", "/community"),
     # 使用者設定 User Setting
     Page("/settings", "11", "使用者設定", "settings", None),
     Page("/settings/profile", "11.1", "個人設定", "settings", "/settings"),
@@ -79,7 +75,7 @@ NAV_ITEMS = [
     ("/map", "地圖", "map"),
     ("/intake", "紀錄", "intake"),
     ("/goals", "目標", "goals"),
-    ("/social", "社群", "social"),
+    ("/social", "好友", "social"),
 ]
 
 # 首頁 Hub 的六個功能入口（Wireflow 5）
@@ -87,7 +83,7 @@ HUB_ITEMS = [
     ("/goals", "營養目標", "goals"),
     ("/map", "地圖搜尋", "map"),
     ("/foods", "營養資料庫", "intake"),
-    ("/social", "社群", "social"),
+    ("/social", "好友", "social"),
     ("/notifications", "通知", "goals"),
     ("/settings", "個人設定", "settings"),
 ]

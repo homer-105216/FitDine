@@ -7,6 +7,8 @@
             保留歷史，才能呈現「目標隨時間調整」（構想 3）
   intake_logs 飲食紀錄（Wireflow 8）：來自營養資料庫或手動輸入
             營養數值在新增當下就換算好存起來，日後資料庫更新也不影響舊紀錄
+  friendships 好友關係（Wireflow 9）：pending 邀請中、accepted 已成為好友
+            婉拒、取消、移除好友時直接刪除該列
 """
 
 import sqlite3
@@ -70,6 +72,18 @@ CREATE TABLE IF NOT EXISTS intake_logs (
     created_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_intake_user_date ON intake_logs(user_id, log_date);
+
+CREATE TABLE IF NOT EXISTS friendships (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    addressee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status       TEXT    NOT NULL CHECK (status IN ('pending', 'accepted')),
+    created_at   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    responded_at TEXT,
+    UNIQUE (requester_id, addressee_id),
+    CHECK (requester_id <> addressee_id)
+);
+CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_id, status);
 """
 
 
@@ -98,3 +112,13 @@ def transaction():
 def init_db() -> None:
     with transaction() as connection:
         connection.executescript(SCHEMA)
+        _migrate(connection)
+
+
+def _migrate(connection: sqlite3.Connection) -> None:
+    """為既有資料庫補上新欄位（之前建立的 app.db 不需要刪除）。"""
+    user_columns = {row["name"] for row in connection.execute("PRAGMA table_info(users)")}
+    if "friend_code" not in user_columns:
+        # 好友代碼：分享給朋友用來加好友；第一次使用時才產生（friends.get_friend_code）
+        connection.execute("ALTER TABLE users ADD COLUMN friend_code TEXT")
+    connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_friend_code ON users(friend_code)")
