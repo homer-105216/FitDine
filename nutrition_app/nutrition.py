@@ -2,7 +2,7 @@
 
 對應構想：
   1. 註冊時依身體資料、活動量與目標產生客製化每日營養目標
-  3. 營養目標可自行調整；體重更新後可重新計算
+  3. 體重更新後可重新計算目標（自訂目標的檢查在 callbacks/goals.py）
   4. 計算各營養素已攝取量、剩餘量，以及上限型營養素是否超標
 
 計算依據（數值集中在本檔上方，方便報告引用與日後調整）：
@@ -20,7 +20,7 @@
 """
 
 import math
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from datetime import date
 
 # --------------------------------------------------------------------------
@@ -187,14 +187,6 @@ def calculate_daily_target(profile: UserProfile) -> NutritionTarget:
         sodium_mg=SODIUM_MAX_MG,
         sugar_g=round(kcal * ADDED_SUGAR_MAX_RATIO / 4),
     )
-
-
-def adjust_target(target: NutritionTarget, **overrides: float) -> NutritionTarget:
-    """使用者自行調整目標（Wireflow 7「調整目標」）；只接受正數。"""
-    invalid = [key for key, value in overrides.items() if key not in NUTRIENT_RULES or value is None or value <= 0]
-    if invalid:
-        raise ValueError(f"無法調整：{', '.join(invalid)}")
-    return replace(target, **overrides)
 
 
 def macro_energy_ratio(target: NutritionTarget) -> dict[str, float]:

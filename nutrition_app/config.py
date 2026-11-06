@@ -3,7 +3,6 @@
 from pathlib import Path
 
 APP_TITLE = "健康營養管理系統"
-APP_SHORT_NAME = "營養管理"
 THEME_COLOR = "#2e5e3e"   # Wireflow 主色（深綠），同時用於 PWA 狀態列
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -65,23 +64,6 @@ NUTRIENT_FIELDS = {
     "鉀": "potassium_mg",
     "鈣": "calcium_mg",
     "鐵": "iron_mg",
-}
-
-# 中文顯示名稱，供介面與圖表使用
-NUTRIENT_LABELS = {
-    "kcal": "熱量 (kcal)",
-    "protein_g": "蛋白質 (g)",
-    "fat_g": "脂肪 (g)",
-    "carbs_g": "碳水化合物 (g)",
-    "fiber_g": "膳食纖維 (g)",
-    "sugar_g": "糖 (g)",
-    "sat_fat_g": "飽和脂肪 (g)",
-    "trans_fat_g": "反式脂肪 (g)",
-    "cholesterol_mg": "膽固醇 (mg)",
-    "sodium_mg": "鈉 (mg)",
-    "potassium_mg": "鉀 (mg)",
-    "calcium_mg": "鈣 (mg)",
-    "iron_mg": "鐵 (mg)",
 }
 
 # 判斷「健康餐」店家：菜色分類代碼 204（健康飲食）或店名／簡介含以下關鍵字。

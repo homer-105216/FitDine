@@ -1,6 +1,7 @@
-"""讀取「餐飲－觀光資訊資料庫」並標記可能的健康餐店家。
+"""讀取「餐飲－觀光資訊資料庫」（沿用 BMSD_dash_demo 的 data.py），只用於 /dev/data 資料檢查頁。
 
-欄位整理方式沿用 BMSD_dash_demo 的 data.py，另外新增 is_healthy 欄位。
+用途是評估觀光資料庫能否當作健康餐店家來源：以菜色代碼與關鍵字標記 is_healthy。
+結論是不適合（台南、高雄被標記的店家多為誤判），地圖改用 data/places.py 的資料。
 """
 
 import json

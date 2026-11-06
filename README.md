@@ -1,184 +1,215 @@
 # 健康營養管理系統（Health & Nutrition App）
 
-商管軟體設計 期中報告。以 Dash 開發，專案架構參考 `BMSD_dash_demo`。
+商管軟體設計期中專案。以 Python **Dash** 開發的健康餐查詢與營養管理網站，
+介面依 Wireflow v2.1 的手機 App 設計，支援 RWD（手機／平板／桌機）與 PWA（可安裝到主畫面）。
+專案架構參考課程範例 `BMSD_dash_demo`。
 
-> 目前進度：專案架構、資料讀取、App 外框（RWD）、PWA、登入註冊、營養目標計算、營養資料庫與飲食紀錄、營養目標與通知、地圖搜尋、使用者設定與登出、交友系統完成；打卡成就（7.2）目前顯示占位卡片。
-> 開發用資料檢查頁：`/dev/data`
+- 資料集與 `BMSD_dash_demo` 改動說明：[`docs/資料集與架構來源說明.md`](docs/資料集與架構來源說明.md)
 
-## 啟動方式（Anaconda）
+---
 
-在 Anaconda Prompt 切到本資料夾後：
+## 1. 安裝與啟動
+
+只需要一般的 Python，**不需要 Anaconda 或 Docker**。
+
+### 事前準備
+
+- Python **3.10 以上**（建議 3.12）：到 <https://www.python.org/downloads/> 下載安裝
+  - Windows 安裝時請勾選 **「Add python.exe to PATH」**
+- 第一次安裝套件時需要網路
+
+### Windows（命令提示字元或 PowerShell）
 
 ```powershell
-# 第一次：建立環境（或在已安裝 Dash 的既有環境執行 pip install -r requirements.txt）
-conda env create -f environment.yml
-conda activate nutrition-app
+# 1. 切到專案資料夾（路徑請換成你電腦上的位置）
+cd 路徑\營養管理系統
 
-# 第一次執行（或更新營養原始資料後）：產生食材營養寬表
-python scripts/build_food_table.py
+# 2. 建立虛擬環境（只需做一次，會產生 .venv 資料夾）
+py -m venv .venv
 
-# 啟動 Dash 開發伺服器
-python app.py
+# 3. 安裝套件（只需做一次；requirements.txt 更新後再做一次）
+.venv\Scripts\python -m pip install -r requirements.txt
+
+# 4. 啟動網站
+.venv\Scripts\python app.py
 ```
 
-啟動後開啟 `http://127.0.0.1:8050`。
+### macOS／Linux（終端機）
 
-## RWD 與 PWA
+```bash
+cd 路徑/營養管理系統
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py
+```
 
-**RWD（mobile-first）**：網站以 Wireflow 的手機 App 畫面為基準，依螢幕寬度切換版面。
+### 開始使用
 
-| 寬度 | 版面 |
+1. 看到 `Dash is running on http://127.0.0.1:8050/` 後，用 Chrome 或 Edge 開啟 <http://127.0.0.1:8050>
+2. 按「註冊」建立帳號 → 填寫基本資料 → 系統計算每日營養目標 → 進入首頁
+3. 停止網站：在終端機按 `Ctrl + C`
+
+> - 之後每次啟動只要做第 1、4 步。
+> - 帳號與飲食紀錄存在**各自電腦**的 `instance/app.db`，組員之間不共用；每個人第一次使用都要自己註冊。
+> - 測試交友功能需要兩個帳號：用一般視窗與無痕視窗各登入一個帳號即可。
+
+### 常見問題
+
+| 狀況 | 解決方式 |
 | --- | --- |
-| < 768px 手機 | 上方標題列（返回鍵／標題／個人設定）＋ 底部分頁列 |
-| 768–1023px 平板 | 同手機，內容加寬、首頁功能入口改三欄 |
-| ≥ 1024px 桌機 | 左側導覽欄取代底部分頁列 |
+| `py` 不是內部或外部命令 | 改用 `python -m venv .venv`；仍不行代表 Python 沒加入 PATH，重新安裝並勾選「Add python.exe to PATH」 |
+| `Address already in use`／8050 埠被占用 | 已經有一個網站在執行，先關掉那個終端機視窗，或在原視窗按 `Ctrl + C` |
+| 畫面樣式怪怪的、跳出 *Callback failed: the server did not respond* | 伺服器剛重新啟動（修改程式碼或 `git pull` 後會自動重啟）。按 `Ctrl + F5` 強制重新整理 |
+| 地圖是空白的 | 地圖圖資來自 OpenStreetMap，需要網路 |
+| 按「定位」沒反應 | 瀏覽器詢問位置權限時請按允許；定位只能在 `127.0.0.1`／`localhost` 或 HTTPS 下使用 |
+| 想清除所有帳號重新開始 | 關閉網站後刪除 `instance` 資料夾，下次啟動會自動重建 |
 
-登入流程頁（Wireflow 1–3、12）不顯示導覽列。
+---
 
-**PWA**：可「安裝到主畫面」並以 App 模式開啟，離線時仍能開啟外框。
+## 2. 功能與頁面
 
-- `pwa/manifest.webmanifest`：名稱、圖示、主題色、捷徑
-- `pwa/sw.js`：Service Worker 快取策略（修改後請把 `CACHE_VERSION` 加 1）
-- `pwa/offline.html`：離線備用頁
-- `assets/pwa.js`：註冊 Service Worker、桌機側欄「安裝 App」按鈕
-- 安裝測試：Chrome／Edge 開啟網站 → 網址列右側的安裝圖示；手機需透過 HTTPS（`localhost` 除外）才能安裝
-
-## 登入註冊與營養目標
-
-- 流程：歡迎 → 註冊（電子郵件＋密碼）→ 基本資料（身體資料、活動量、目標、健康狀況）→ 顯示每日營養建議 → 首頁
-- 未登入只能進入歡迎／登入／註冊／忘記密碼；已登入但未填基本資料會被導向基本資料頁
-- 使用者資料存在 `instance/app.db`（SQLite，第一次啟動自動建立）；密碼以 scrypt 雜湊儲存
-- 登入狀態存在 Flask session，簽章金鑰存在 `instance/secret_key`（或環境變數 `NUTRITION_APP_SECRET`）
-- 忘記密碼目前只顯示提示訊息，尚未串接寄信服務
-- 營養目標計算與參考依據寫在 `nutrition_app/nutrition.py` 檔案開頭
-
-## 營養資料庫與飲食紀錄（Wireflow 10、8.1、8）
-
-- `/foods`：以名稱、俗名、英文名搜尋食材，可依分類篩選；排序優先「完全符合 → 原型食物 → 平均值樣品」
-- `/food/<id>`：輸入份量即時換算營養（預設為資料庫的每單位重，例如雞蛋 54 g），選擇餐別後加入今日紀錄
-- `/intake`：熱量環形圖、各營養素進度（目標／至少／上限）、超標提醒、依餐別列出紀錄（可刪除），以及手動輸入
-- 紀錄存在 `intake_logs` 資料表，營養數值在新增當下換算後儲存
-- 資料限制：糖為「總糖量」（含天然糖），與添加糖上限比較僅供參考；資料庫缺值的營養素以 0 計算並在頁面提示
-
-## 營養目標與通知（Wireflow 7、7.1、7.1.1）
-
-- `/goals`：今日各營養素進度、最近 7 天熱量達成率、目前目標與來源（系統建議／自訂）
-  - 調整目標：自行輸入各營養素目標（有合理範圍檢查；三大營養素熱量與總熱量差距過大時提醒）
-  - 恢復系統建議：依個人資料重新計算
-  - 更新體重：依新體重重新計算目標（構想 3：目標隨時間調整）
-  - 目標變更紀錄：所有目標都保留在 `targets` 資料表
-- `/notifications`：依當天紀錄與時間即時產生，不另外儲存
-  - 目標達成、熱量或鈉／糖超過上限、某一餐超過時間未記錄、傍晚後蛋白質不足 70%、本週記錄天數
-- `/goals/achieved`：達成條件為熱量在目標 ±10%、蛋白質達標、且沒有營養素超過上限
-- 首頁「通知」圖示顯示通知數量
-- 打卡、成就、報告（7.2–7.2.2）尚未製作
-
-## 地圖搜尋（Wireflow 6、6.1、6.2、6.1.1）
-
-觀光資訊資料庫在台南、高雄幾乎沒有真正的健康餐店家（被關鍵字標記的多為誤判），
-因此地圖改用自行整理的店家清單：
-
-- `datasets/curated/healthy_restaurants.csv`：台南 16 家、高雄 20 家健康餐店家，整理自愛食記、蕃新聞等網路資料（2026-11-05）
-- `datasets/curated/menu_items.csv`：菜單營養標示；目前只有 1 筆公開資料，其他店家沒有公開營養數值
-- `datasets/raw/TainanHealthBureauRestaurants.csv`：臺南市政府衛生局「輔導推動健康餐飲店」162 家（[政府資料開放平臺](https://data.gov.tw/dataset/101530)，2026-11-05 下載，已含經緯度、高齡友善標記）
-  - 名單包含一般餐廳、飯店、火鍋店等，因此在地圖上與「健康餐盒」分開：綠色為健康餐盒、橘色為衛生局輔導
-  - 更新方式：重新下載後以相同檔名覆蓋即可
-- **第一次使用前**，在 Anaconda 環境執行一次（需要網路，約 1–2 分鐘）補上經緯度：
-
-  ```powershell
-  python scripts/geocode_restaurants.py
-  ```
-
-  使用 OpenStreetMap Nominatim；`geo_precision` 標示定位精確度（門牌／巷弄／路段／店名），找不到的請手動填入
-- 新增店家或菜單：直接編輯上述 CSV（UTF-8），伺服器不用重啟
-
-頁面：
-- `/map`：OpenStreetMap 地圖（不需金鑰），可切換臺南市／高雄市、健康餐盒／衛生局輔導／全部，或按「定位」取得目前位置並依距離排列；點標記進入店家頁
-- `/map/nearby`：全部店家清單，可依城市與類別篩選、依距離或店名排序
-- `/map/search`：以店名、地址、行政區或標籤（例如「舒肥」）搜尋
-- `/restaurant/<id>`：地址、電話、營業時間、Google 地圖導航連結、小地圖；有菜單營養資料時可直接加入今日紀錄
-- 定位只存在瀏覽器分頁（`dcc.Store`），不寫入資料庫；定位需在 `localhost` 或 HTTPS 下使用
-- 營業時間來自網路資料，可能依星期不同，頁面上已註明
-
-## 使用者設定與登出（Wireflow 11、11.1–11.3、12）
-
-- `/settings`：個人資料摘要、帳號與健康相關入口、資料來源與使用說明、登出
-- `/settings/profile`：修改身體資料、活動量、目標、健康狀況（與註冊時的基本資料表單共用），儲存後重新計算營養目標
-- `/settings/accounts`：登入帳號資訊、修改密碼；Google／Apple 綁定標示「尚未開放」
-- `/settings/invite`：複製連結、系統分享（Web Share API）、LINE、Email；本機執行時提醒朋友無法從其他裝置開啟
-- 登出：設定頁底部按鈕，以及桌機側欄底部；清除登入狀態後回到歡迎頁
-
-## 交友系統（Wireflow 9、9.1）
-
-社交功能只做交友系統；家人偵測（9.2）、週記（9.3）、病友社群（9.4）不在本次範圍。
-
-- `/social`：我的好友代碼（可複製）、以好友代碼或 Email 加好友、好友邀請（接受／婉拒）、好友列表（移除）、等待回覆（取消）、本週排名預覽
-  - 雙方互相邀請時自動成為好友；首頁「好友」圖示顯示待回覆的邀請數
-- `/social/ranking`：我與好友的本週排名
-  - 本週分數＝最近 7 天每日分數平均（未記錄為 0）；每日分數＝熱量接近度與蛋白質達成度各半
-- 隱私：好友只看得到名字、本週分數與記錄天數，看不到飲食明細與身體資料
-- 資料表 `friendships`；`users` 新增 `friend_code` 欄位（舊資料庫啟動時自動補上）
-
-## 新增頁面的方式
-
-1. `nutrition_app/routes.py` 的 `PAGES` 已列出 Wireflow 全部畫面與網址
-2. 在 `nutrition_app/pages/` 新增或修改對應分區模組的 `render(page, params)`，並在 `pages/__init__.py` 的 `RENDERERS` 登記
-3. 頁面互動（按鈕、表單）寫在 `nutrition_app/callbacks/` 對應模組
-
-## 資料集
-
-| 檔案 | 來源 | 說明 |
+| Wireflow | 網址 | 功能 |
 | --- | --- | --- |
-| `datasets/raw/RestaurantList.json` | [餐飲－觀光資訊資料庫](https://data.gov.tw/dataset/7779)（交通部觀光署） | 全台餐飲店家，含經緯度、地址、菜色分類 |
-| `datasets/raw/RestaurantServiceTimeList.json` | 同上 | 店家營業時間 |
-| `datasets/raw/TainanHealthBureauRestaurants.csv` | [臺南市政府衛生局輔導推動健康餐飲店](https://data.gov.tw/dataset/101530) | 162 家，含經緯度、高齡友善標記 |
-| `datasets/raw/FoodNutrition.json` | [食品營養成分資料集](https://data.gov.tw/dataset/8543)（食藥署） | 長格式，約 23 萬列；檔案 > 100MB，不納入 git |
-| `datasets/processed/foods.csv` | 由 `scripts/build_food_table.py` 產生 | 一個食材一列，營養數值為每 100 克 |
+| 1–2.2 | `/welcome` `/login` `/signup` `/forgot-password` | 歡迎、登入、註冊、忘記密碼（展示版不寄信） |
+| 3 | `/onboarding/profile` | 基本資料：身體資料、活動量、目標、健康狀況 → 計算每日營養目標 |
+| 5 | `/` | 首頁：今日攝取摘要、六個功能入口（通知、好友邀請顯示紅點數字） |
+| 6、6.1、6.2、6.1.1 | `/map` `/map/nearby` `/map/search` `/restaurant/<id>` | 健康餐地圖：城市／類別篩選、定位依距離排序、搜尋、店家詳細與菜單營養 |
+| 7、7.1、7.1.1 | `/goals` `/notifications` `/goals/achieved` | 營養目標：今日進度、7 天趨勢、自訂目標、更新體重重算；即時通知；達成頁 |
+| 7.2–7.2.2 | `/checkin` `/achievements` `/report` | 打卡、成就、報告：**未製作**（占位頁） |
+| 8、8.1、10 | `/intake` `/food/<id>` `/foods` | 今日攝取、食物營養與份量換算、營養資料庫搜尋、手動輸入 |
+| 9、9.1 | `/social` `/social/ranking` | 交友系統：好友代碼、加好友、邀請、好友排名 |
+| 11–11.3 | `/settings` `/settings/profile` `/settings/accounts` `/settings/invite` | 使用者設定、個人資料、修改密碼、邀請朋友 |
+| 12 | `/logout` | 登出，回到歡迎頁 |
+| — | `/dev/data` | 開發用：檢查各資料集載入筆數 |
 
-授權：皆為政府資料開放授權條款－第 1 版。
+社交功能只做交友系統；Wireflow 的家人偵測（9.2）、週記（9.3）、病友社群（9.4）不在本次範圍。
 
-## 程式架構與各檔案用途
+### 主要規則
 
-| 檔案 | 功用 |
+- **登入**：未登入只能看歡迎／登入／註冊／忘記密碼；已登入但沒填基本資料會被導向基本資料頁。密碼以 scrypt 雜湊儲存。
+- **營養目標**（`nutrition_app/nutrition.py` 開頭有完整依據）：
+  Mifflin-St Jeor 基礎代謝率 × 活動係數，依目標調整（減脂 −15%、增肌 +10%）；
+  蛋白質一般 1.1 g/kg、增肌／減脂 1.6 g/kg（BMI ≥ 24 時以理想體重計算）；脂肪 25% 熱量；
+  膳食纖維每 1,000 kcal 14 g；鈉上限 2,400 mg；添加糖上限 10% 熱量。只適用 18 歲以上成人。
+- **今日目標達成**：熱量在目標 ±10%、蛋白質達標、鈉與糖未超過上限。
+- **通知**：每次開啟時依當天紀錄與時間即時產生（不儲存）。
+- **好友排名**：本週分數＝最近 7 天每日分數平均（未記錄為 0），每日分數＝熱量接近度與蛋白質達成度各半。
+  好友只看得到名字、分數與記錄天數，看不到飲食明細與身體資料。
+- **地圖店家**：綠色＝健康餐盒（自行整理，台南 16、高雄 20 家）；橘色＝臺南市衛生局輔導健康餐飲店（162 家）。
+
+### RWD 與 PWA
+
+| 螢幕寬度 | 版面 |
 | --- | --- |
-| `app.py` | 啟動入口，提供 `app`、`server`。 |
-| `nutrition_app/__init__.py` | `create_app()` 工廠，組合頁面、註冊回呼、指定 `assets/` 樣式。 |
-| `nutrition_app/config.py` | 資料路徑、營養欄位對照、健康餐判斷關鍵字、菜色分類名稱。 |
-| `nutrition_app/data/restaurants.py` | 載入觀光資料庫店家，整理欄位並標記 `is_healthy`。 |
-| `nutrition_app/data/foods.py` | 載入食材營養寬表，提供 `search_foods()` 關鍵字查詢。 |
-| `nutrition_app/nutrition.py` | 營養目標計算（BMR／TDEE／三大營養素）、目標調整、當日攝取彙總。 |
-| `nutrition_app/db.py` | SQLite 連線與資料表：`users`、`profiles`、`targets`（保留目標歷史）。 |
-| `nutrition_app/auth.py` | 註冊、登入、登出、密碼雜湊、session。 |
-| `nutrition_app/profiles.py` | 個人資料與營養目標的讀寫。 |
-| `nutrition_app/intake.py` | 飲食紀錄的新增、查詢、刪除與每日加總。 |
-| `nutrition_app/pages/intake.py` | 營養資料庫、詳細營養含量、今日攝取頁面。 |
-| `nutrition_app/callbacks/intake.py` | 搜尋、份量換算、加入紀錄、手動輸入、刪除。 |
-| `nutrition_app/goals.py` | 目標達成判斷、通知產生規則。 |
-| `nutrition_app/pages/goals.py` | 營養目標、通知、目標達成頁面。 |
-| `nutrition_app/callbacks/goals.py` | 自訂目標、恢復系統建議、更新體重。 |
-| `nutrition_app/data/places.py` | 健康餐店家與菜單載入、距離計算、篩選搜尋。 |
-| `nutrition_app/pages/search_map.py` | 地圖、附近店家、搜尋店家、店家詳細頁面。 |
-| `nutrition_app/callbacks/search_map.py` | 定位、地圖更新、點擊標記、篩選、菜單加入紀錄。 |
-| `scripts/geocode_restaurants.py` | 以 OpenStreetMap 為店家地址補上經緯度。 |
-| `nutrition_app/pages/onboarding.py` | 歡迎、登入、註冊、忘記密碼、基本資料頁面。 |
-| `nutrition_app/callbacks/onboarding.py` | 上述表單的送出處理。 |
-| `nutrition_app/time_utils.py` | 營業時間解析（沿用 Demo）。 |
-| `nutrition_app/routes.py` | 路由表：Wireflow 每個畫面的網址、編號、標題、返回頁，以及導覽項目。 |
-| `nutrition_app/layout.py` | App 外框：側欄（桌機）、標題列、內容區、底部分頁列（手機）。 |
-| `nutrition_app/components.py` | 可重用元件：圖示、導覽列、標題列、首頁功能入口、占位卡片、選項按鈕組 `choice_group`（取代 Dash 4 改版後樣式失效的 RadioItems／Checklist；回呼讀取 `Input(choice_id("名稱"), "data")`）。 |
-| `nutrition_app/pages/` | 各分區頁面內容；目前完成 `home`（首頁 Hub）與 `dev`（資料檢查）。 |
-| `nutrition_app/pwa.py` | PWA：HTML 標頭、manifest／Service Worker／離線頁路由。 |
-| `nutrition_app/figures.py` | Plotly 圖表：健康餐店家地圖。 |
-| `nutrition_app/callbacks/choice.py` | 選項按鈕組的點擊處理（瀏覽器端執行，所有頁面共用）。 |
-| `nutrition_app/pages/settings.py` | 使用者設定、帳號與安全、邀請朋友頁面。 |
-| `nutrition_app/callbacks/settings.py` | 修改密碼、複製與分享邀請連結。 |
-| `nutrition_app/friends.py` | 好友代碼、好友邀請與關係、本週分數與排名規則。 |
-| `nutrition_app/pages/social.py` | 好友、好友排名頁面。 |
-| `nutrition_app/callbacks/social.py` | 加好友、回覆／取消邀請、移除好友、複製好友代碼。 |
-| `nutrition_app/callbacks/navigation.py` | 依網址切換頁面內容、標題、返回鍵與導覽高亮。 |
-| `nutrition_app/callbacks/` 其他模組 | 依 Wireflow 功能分區：`onboarding`、`home`、`search_map`、`goals`、`intake`、`social`、`settings`（待製作）。 |
-| `scripts/build_food_table.py` | 將食藥署長格式資料轉成 `foods.csv`（不需安裝 Dash 即可執行）。 |
-| `assets/style.css` | 全域樣式與 RWD 斷點，沿用 Wireflow 綠色系。 |
-| `assets/pwa.js` | 註冊 Service Worker、處理安裝按鈕。 |
-| `assets/icons/` | 介面圖示（SVG）與 App 圖示（PNG）。 |
-| `pwa/` | manifest、Service Worker、離線頁。 |
+| < 768px 手機 | 上方標題列（返回／標題／個人設定）＋ 底部分頁列 |
+| 768–1023px 平板 | 同手機，內容加寬 |
+| ≥ 1024px 桌機 | 左側導覽欄（含登出）取代底部分頁列 |
+
+PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App；離線時仍可開啟外框。
+手機安裝需要 HTTPS（本機 `localhost` 除外）。
+
+---
+
+## 3. 資料集
+
+詳細來源、欄位、處理方式與限制見 [`docs/資料集與架構來源說明.md`](docs/資料集與架構來源說明.md)。
+
+| 檔案 | 來源 | 用途 |
+| --- | --- | --- |
+| `datasets/processed/foods.csv` | 食藥署「食品營養成分資料集」轉換而成 | 營養資料庫、份量換算（2,213 種食材） |
+| `datasets/curated/healthy_restaurants.csv` | 自行整理（愛食記、蕃新聞等） | 地圖：健康餐盒店家（36 家，已含座標） |
+| `datasets/curated/menu_items.csv` | 自行整理 | 店家菜單營養（目前 1 筆） |
+| `datasets/raw/TainanHealthBureauRestaurants.csv` | 臺南市政府衛生局（政府資料開放平臺） | 地圖：衛生局輔導健康餐飲店（162 家） |
+| `datasets/raw/RestaurantList.json` 等 | 交通部觀光署「餐飲－觀光資訊資料庫」 | 僅 `/dev/data` 評估用，未用於地圖 |
+| `datasets/raw/FoodNutrition.json` | 食藥署原始檔（>100 MB） | **不在 git 中**；只有要重新產生 `foods.csv` 時才需要 |
+
+### 資料維護腳本（一般使用不需要執行）
+
+```powershell
+# 食藥署營養資料更新時：先把新檔放到 datasets/raw/FoodNutrition.json，再重新產生 foods.csv
+.venv\Scripts\python scripts\build_food_table.py
+
+# 在 healthy_restaurants.csv 新增店家後：補上新店家的經緯度（需要網路，只處理還沒有座標的店家）
+.venv\Scripts\python scripts\geocode_restaurants.py
+```
+
+店家或菜單 CSV 可以直接用文字編輯器修改（UTF-8），網站不用重新啟動。
+Excel 開啟後另存時請選「CSV UTF-8」，避免中文亂碼。
+
+---
+
+## 4. 程式架構
+
+```
+營養管理系統/
+├── app.py                  啟動入口（python app.py）
+├── requirements.txt        套件清單
+├── nutrition_app/          主程式
+│   ├── __init__.py         create_app()：建立 Dash、登入 session、資料庫、PWA、版面、回呼
+│   ├── config.py           路徑與共用設定
+│   ├── routes.py           路由表：每個 Wireflow 畫面的網址、標題、返回頁、導覽項目
+│   ├── layout.py           App 外框：側欄、標題列、內容區、底部分頁列
+│   ├── components.py       共用元件：圖示、導覽、選項按鈕組 choice_group
+│   ├── figures.py          Plotly 地圖
+│   ├── pwa.py              PWA 設定與路由
+│   │
+│   ├── db.py               SQLite 資料表與自動更新欄位
+│   ├── auth.py             註冊、登入、登出、修改密碼
+│   ├── profiles.py         個人資料、營養目標（含歷史）
+│   ├── intake.py           飲食紀錄
+│   ├── nutrition.py        營養目標計算與攝取彙總（純計算，不含介面）
+│   ├── goals.py            目標達成判斷、通知規則
+│   ├── friends.py          好友關係、排名分數
+│   ├── time_utils.py       營業時間解析
+│   │
+│   ├── data/               讀取資料集：foods.py、places.py、restaurants.py
+│   ├── pages/              各頁面內容：一個功能分區一個檔案，提供 render(page, params, ctx)
+│   └── callbacks/          各頁面互動：一個功能分區一個檔案，提供 register_callbacks(app)
+├── assets/                 style.css、pwa.js、圖示（Dash 自動載入）
+├── pwa/                    manifest、Service Worker、離線頁
+├── scripts/                資料維護腳本
+├── datasets/               raw（原始下載）、processed（轉換後）、curated（自行整理）
+├── docs/                   說明文件
+└── instance/               使用者資料庫與 session 金鑰（自動產生，不進 git）
+```
+
+| 功能分區 | 頁面 `pages/` | 互動 `callbacks/` | 商業邏輯 |
+| --- | --- | --- | --- |
+| 登入流程 | `onboarding.py` | `onboarding.py` | `auth.py`、`nutrition.py`、`profiles.py` |
+| 首頁 | `home.py` | `home.py`（目前無互動） | — |
+| 地圖搜尋 | `search_map.py` | `search_map.py` | `data/places.py`、`figures.py` |
+| 營養目標 | `goals.py` | `goals.py` | `goals.py`、`profiles.py` |
+| 營養紀錄 | `intake.py` | `intake.py` | `intake.py`、`data/foods.py` |
+| 好友 | `social.py` | `social.py` | `friends.py` |
+| 使用者設定 | `settings.py` | `settings.py` | `auth.py` |
+| 頁面切換 | — | `navigation.py` | `routes.py` |
+| 選項按鈕組 | — | `choice.py`（瀏覽器端執行） | `components.py` |
+| 開發工具 | `dev.py` | — | `data/` |
+
+### 資料庫（`instance/app.db`，第一次啟動自動建立）
+
+| 資料表 | 內容 |
+| --- | --- |
+| `users` | 帳號、密碼雜湊、好友代碼 |
+| `profiles` | 身體資料、活動量、目標、健康狀況 |
+| `targets` | 每日營養目標（每次變更新增一筆，保留歷史） |
+| `intake_logs` | 飲食紀錄（新增當下換算好營養數值） |
+| `friendships` | 好友邀請與好友關係 |
+
+---
+
+## 5. 開發說明
+
+**新增或修改頁面**
+
+1. 在 `nutrition_app/routes.py` 的 `PAGES` 加入網址（或修改既有頁面）
+2. 在 `nutrition_app/pages/` 對應的檔案寫 `render(page, params, ctx)`；新分區需在 `pages/__init__.py` 的 `RENDERERS` 登記
+3. 按鈕、表單等互動寫在 `nutrition_app/callbacks/` 對應檔案的 `register_callbacks(app)`；新檔案需在 `callbacks/__init__.py` 登記
+
+**注意事項**
+
+- 單選／複選請使用 `components.choice_group()`，不要用 `dcc.RadioItems`／`dcc.Checklist`
+  （Dash 4 改版後這兩個元件的 HTML 結構不同，樣式會失效）。回呼讀取值：`Input(choice_id("名稱"), "data")`
+- 修改 `pwa/sw.js` 的快取內容後，請把 `CACHE_VERSION` 加 1
+- `app.py` 以 debug 模式執行：存檔後伺服器自動重啟，瀏覽器請按 `Ctrl + F5`
+- 營養建議值僅供參考，頁面上已註明不取代醫師或營養師建議

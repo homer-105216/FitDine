@@ -81,13 +81,6 @@ def authenticate(email: str, password: str) -> int | None:
         return row["id"]
 
 
-def email_exists(email: str) -> bool:
-    with transaction() as connection:
-        return connection.execute(
-            "SELECT 1 FROM users WHERE email = ?", (normalize_email(email),)
-        ).fetchone() is not None
-
-
 def login_user(user_id: int) -> None:
     session.clear()  # 換發新的 session，避免沿用登入前的內容
     session["user_id"] = user_id
