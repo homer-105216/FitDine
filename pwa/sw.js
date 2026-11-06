@@ -1,5 +1,5 @@
 /*
- * 健康營養管理系統 Service Worker
+ * FitDine Service Worker
  *
  * 快取策略：
  *   - /assets/（樣式、圖示、自己寫的 JS）：先走網路，失敗才用快取（network-first）
@@ -10,8 +10,8 @@
  *
  * 修改快取內容或策略時，請把 CACHE_VERSION 加 1，舊快取會在啟用新版時清除。
  */
-const CACHE_VERSION = "v2";
-const CACHE_NAME = `nutrition-app-${CACHE_VERSION}`;
+const CACHE_VERSION = "v3";
+const CACHE_NAME = `fitdine-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
   "/",
@@ -34,7 +34,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith("nutrition-app-") && key !== CACHE_NAME)
+        keys.filter((key) => (key.startsWith("fitdine-") || key.startsWith("nutrition-app-")) && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())

@@ -1,4 +1,4 @@
-"""健康營養管理系統（Health & Nutrition App）。"""
+"""FitDine：健康餐查詢與營養管理。"""
 
 from datetime import timedelta
 from pathlib import Path

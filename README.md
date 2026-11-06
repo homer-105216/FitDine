@@ -1,4 +1,4 @@
-# 健康營養管理系統（Health & Nutrition App）
+# FitDine：健康餐查詢與營養管理
 
 商管軟體設計期中專案。以 Python **Dash** 開發的健康餐查詢與營養管理網站，
 介面依 Wireflow v2.1 的手機 App 設計，支援 RWD（手機／平板／桌機）與 PWA（可安裝到主畫面）。
@@ -22,7 +22,7 @@
 
 ```powershell
 # 1. 切到專案資料夾（路徑請換成你電腦上的位置）
-cd 路徑\營養管理系統
+cd 路徑\FitDine
 
 # 2. 建立虛擬環境（只需做一次，會產生 .venv 資料夾）
 py -m venv .venv
@@ -37,7 +37,7 @@ py -m venv .venv
 ### macOS／Linux（終端機）
 
 ```bash
-cd 路徑/營養管理系統
+cd 路徑/FitDine
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python app.py
@@ -141,7 +141,7 @@ Excel 開啟後另存時請選「CSV UTF-8」，避免中文亂碼。
 ## 4. 程式架構
 
 ```
-營養管理系統/
+FitDine/
 ├── app.py                  啟動入口（python app.py）
 ├── requirements.txt        套件清單
 ├── nutrition_app/          主程式

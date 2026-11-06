@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-APP_TITLE = "健康營養管理系統"
+APP_TITLE = "FitDine"
+APP_TAGLINE = "健康餐查詢與營養管理"
 THEME_COLOR = "#2e5e3e"   # Wireflow 主色（深綠），同時用於 PWA 狀態列
 
 BASE_DIR = Path(__file__).resolve().parent.parent

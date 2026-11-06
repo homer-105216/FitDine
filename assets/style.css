@@ -1,5 +1,5 @@
 /* ==========================================================================
-   健康營養管理系統｜全域樣式（風格參考 Wireflow v2.1）
+   FitDine｜全域樣式（風格參考 Wireflow v2.1）
    Mobile-first：先寫手機版，再以 min-width 斷點擴充
      < 768px   手機：標題列 + 內容 + 底部分頁列
      ≥ 768px   平板：內容加寬、功能入口三欄
@@ -333,7 +333,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .welcome { min-height: calc(100dvh - var(--top-bar-h) - 64px); grid-template-rows: 1fr auto; }
 .welcome-hero { display: grid; justify-items: center; align-content: center; gap: 8px; text-align: center; }
-.welcome-hero h2 { font-size: 1.6rem; color: var(--primary); }
+.welcome-hero h2 { font-size: 1.8rem; color: var(--primary); }
+.welcome-tagline { font-weight: 700; color: var(--primary); }
 .welcome-logo {
   display: grid;
   place-items: center;

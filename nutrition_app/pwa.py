@@ -20,7 +20,7 @@ PWA_DIR = Path(__file__).resolve().parent.parent / "pwa"
 META_TAGS = [
     {"name": "viewport", "content": "width=device-width, initial-scale=1, viewport-fit=cover"},
     {"name": "theme-color", "content": THEME_COLOR},
-    {"name": "description", "content": "查詢附近健康餐、記錄飲食並掌握每日營養攝取"},
+    {"name": "description", "content": "FitDine：查詢附近健康餐、記錄飲食並掌握每日營養攝取"},
     # iOS Safari 加入主畫面後以全螢幕 App 方式開啟
     {"name": "apple-mobile-web-app-capable", "content": "yes"},
     {"name": "mobile-web-app-capable", "content": "yes"},

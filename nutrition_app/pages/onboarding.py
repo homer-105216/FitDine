@@ -8,7 +8,7 @@ from datetime import date
 from dash import dcc, html
 
 from ..components import choice_group, icon
-from ..config import APP_TITLE
+from ..config import APP_TAGLINE, APP_TITLE
 from ..nutrition import ACTIVITY_LEVELS, GOALS, MIN_AGE, SEXES, macro_energy_ratio
 from ..profiles import get_profile
 
@@ -48,6 +48,7 @@ def welcome() -> html.Section:
             html.Div(
                 [html.Span(icon("heart"), className="welcome-logo"),
                  html.H2(APP_TITLE),
+                 html.P(APP_TAGLINE, className="welcome-tagline"),
                  html.P("吃得對，活得好", className="muted")],
                 className="welcome-hero",
             ),

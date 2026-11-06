@@ -21,7 +21,7 @@ from pathlib import Path
 
 CSV_FILE = Path(__file__).resolve().parent.parent / "datasets" / "curated" / "healthy_restaurants.csv"
 ENDPOINT = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "nutrition-app-coursework/1.0"
+USER_AGENT = "fitdine-coursework/1.0"
 # 台南、高雄範圍，避免查到同名路段在其他縣市
 VIEWBOX = "119.9,23.5,120.9,22.4"
 
