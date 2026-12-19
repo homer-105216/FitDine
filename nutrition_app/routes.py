@@ -1,4 +1,4 @@
-"""全站路由表：依 Wireflow v2.1 的畫面編號定義每一頁。
+"""全站路由表：期末版依需求規格書（F1–F5）與 Wireflow v2.1 的畫面編號定義每一頁。
 
 layout 只負責外框，navigation 回呼依網址從這裡找出要顯示的頁面。
 新增或調整頁面時只需改這份表。
@@ -17,13 +17,13 @@ class Page:
     chrome: str = "app"  # "app"：顯示導覽列；"auth"：登入流程全螢幕、不顯示導覽
 
 
-# 功能分區（Wireflow 的色塊）：名稱與代表色
+# 功能分區：名稱與代表色
 MODULES = {
     "onboarding": ("帳號登入", "#3b82f6"),
-    "home": ("首頁", "#14b8a6"),
-    "map": ("地圖搜尋", "#0ea5e9"),
-    "goals": ("營養目標 & 打卡", "#f59e0b"),
-    "intake": ("營養紀錄 & 資料庫", "#22c55e"),
+    "radar": ("健康餐雷達", "#0ea5e9"),
+    "stamps": ("集點優惠", "#a855f7"),
+    "goals": ("營養目標", "#f59e0b"),
+    "intake": ("營養紀錄", "#22c55e"),
     "social": ("好友", "#ec4899"),
     "settings": ("使用者設定", "#64748b"),
     "logout": ("登出", "#ef4444"),
@@ -37,28 +37,31 @@ PAGES = [
     Page("/forgot-password", "2.1", "忘記密碼", "onboarding", "/login", "auth"),
     Page("/signup", "2.2", "註冊", "onboarding", "/welcome", "auth"),
     Page("/onboarding/profile", "3", "基本資料", "onboarding", None, "auth"),
-    # 首頁 Home Hub
-    Page("/", "5", "首頁", "home", None),
-    # 地圖搜尋 Search Map
-    Page("/map", "6", "地圖搜尋", "map", None),
-    Page("/map/nearby", "6.1", "附近的健康餐店家", "map", "/map"),
-    Page("/map/search", "6.2", "搜尋指定店家", "map", "/map"),
-    Page("/restaurant/<id>", "6.1.1", "店家詳細資訊", "map", "/map/nearby"),
-    # 營養目標 & 打卡 Goals & Gamification
+    # F1 健康餐雷達（登入後的第一個畫面）
+    Page("/radar", "F1", "健康餐雷達", "radar", None),
+    Page("/restaurant/<id>", "F1.1", "店家資訊", "radar", "/radar"),
+    # F2 到店集點
+    Page("/stamps", "F2", "集點優惠", "stamps", None),
+    Page("/stamps/scan", "F2.1", "掃描店家 QR Code", "stamps", "/stamps"),
+    Page("/stamps/claim", "F2.2", "到店集點", "stamps", "/stamps"),
+    Page("/stamps/coupon/<id>", "F2.3", "優惠券", "stamps", "/stamps"),
+    # 營養目標
     Page("/goals", "7", "營養目標", "goals", None),
     Page("/notifications", "7.1", "通知", "goals", "/goals"),
     Page("/goals/achieved", "7.1.1", "營養目標達成", "goals", "/notifications"),
-    Page("/checkin", "7.2", "打卡小遊戲", "goals", "/goals"),
-    Page("/achievements", "7.2.1", "成就與獎勵", "goals", "/checkin"),
-    Page("/report", "7.2.2", "完整營養分析", "goals", "/achievements"),
-    # 營養紀錄 & 資料庫 Nutrition & Database
-    Page("/intake", "8", "今日攝取", "intake", None),
+    # F3、F4 營養紀錄
+    Page("/intake", "F3.1", "記錄這一餐", "intake", None),
+    Page("/intake/bento", "F3.2", "篩選便當菜色", "intake", "/intake"),
+    Page("/intake/other", "F4.2", "其它", "intake", "/intake"),
+    Page("/intake/ai", "F4.3", "AI 助手", "intake", "/intake/other"),
+    Page("/intake/portion", "F3.3", "調整攝取狀況", "intake", "/intake"),
+    Page("/intake/done", "F3.4", "紀錄完成", "intake", "/intake"),
     Page("/food/<id>", "8.1", "詳細營養含量", "intake", "/foods"),
-    Page("/foods", "10", "營養資料庫", "intake", None),
-    # 社交功能 Social：只做交友系統（Wireflow 9.2 家人偵測、9.3 週記、9.4 病友社群不在範圍內）
+    Page("/foods", "10", "營養資料庫", "intake", "/intake"),
+    # 社交功能：交友系統
     Page("/social", "9", "好友", "social", None),
     Page("/social/ranking", "9.1", "好友排名", "social", "/social"),
-    # 使用者設定 User Setting
+    # 使用者設定
     Page("/settings", "11", "使用者設定", "settings", None),
     Page("/settings/profile", "11.1", "個人設定", "settings", "/settings"),
     Page("/settings/accounts", "11.2", "帳號與安全", "settings", "/settings"),
@@ -67,25 +70,27 @@ PAGES = [
     Page("/logout", "12", "登出", "logout", None, "auth"),
     # 開發用
     Page("/dev/data", "dev", "資料檢查", "dev", "/settings"),
+    Page("/dev/qrcodes", "dev", "店家 QR Code", "dev", "/settings"),
 ]
+
+# 舊網址 → 新網址（期中版的頁面）
+LEGACY_REDIRECTS = {
+    "/": "/radar",
+    "/map": "/radar",
+    "/map/nearby": "/radar",
+    "/map/search": "/radar",
+    "/checkin": "/stamps",
+    "/achievements": "/stamps",
+    "/report": "/goals",
+}
 
 # 主要導覽：手機為底部導覽列，桌機為左側欄（順序相同）
 NAV_ITEMS = [
-    ("/", "首頁", "home"),
-    ("/map", "地圖", "map"),
+    ("/radar", "雷達", "radar"),
     ("/intake", "紀錄", "intake"),
+    ("/stamps", "集點", "stamps"),
     ("/goals", "目標", "goals"),
     ("/social", "好友", "social"),
-]
-
-# 首頁 Hub 的六個功能入口（Wireflow 5）
-HUB_ITEMS = [
-    ("/goals", "營養目標", "goals"),
-    ("/map", "地圖搜尋", "map"),
-    ("/foods", "營養資料庫", "intake"),
-    ("/social", "好友", "social"),
-    ("/notifications", "通知", "goals"),
-    ("/settings", "個人設定", "settings"),
 ]
 
 
@@ -112,8 +117,6 @@ def nav_section(page: Page | None) -> str | None:
     """回傳目前頁面在主要導覽中應該亮起的項目。"""
     if page is None:
         return None
-    if page.path == "/foods" or page.path.startswith("/food/"):
-        return "/intake"
     if page.module in {"settings", "dev"}:
         return "/settings"
     for path, _, module in NAV_ITEMS:

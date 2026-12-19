@@ -19,6 +19,7 @@ def create_app():
         __name__,
         title=APP_TITLE,
         assets_folder=str(Path(__file__).resolve().parent.parent / "assets"),
+        assets_ignore=r"html5-qrcode\.min\.js",   # QR Code 掃描套件只在掃描頁才載入（見 assets/scanner.js）
         meta_tags=META_TAGS,
         update_title=None,  # 切換頁面時不要把分頁標題改成 "Updating..."
         suppress_callback_exceptions=True,

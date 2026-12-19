@@ -1,6 +1,7 @@
-"""營養紀錄 & 資料庫（Wireflow 10 營養資料庫、8.1 詳細營養含量、8 今日攝取）。
+"""營養紀錄：F3.1 Choice（/intake）、10 營養資料庫、8.1 詳細營養含量。
 
-互動邏輯在 callbacks/intake.py。
+紀錄流程的其他畫面（便當、調整攝取狀況、紀錄完成、其它、AI）在 pages/meal.py。
+互動邏輯在 callbacks/intake.py 與 callbacks/meal.py。
 """
 
 import math
@@ -24,6 +25,8 @@ SEARCH_LIMIT = 50
 QUICK_KEYWORDS = ["雞胸肉", "雞蛋", "板豆腐", "鮭魚", "地瓜", "糙米", "燕麥", "花椰菜", "香蕉", "鮮乳"]
 PORTION_PRESETS = [50, 100, 150, 200]
 WEEKDAYS = "一二三四五六日"
+MEAL_SOURCES = {"bento", "other", "ai"}       # 一整餐的紀錄，可以重新編輯
+SOURCE_LABELS = {"bento": "便當・", "other": "餐點・", "ai": "AI 辨識・", "manual": "手動輸入・", "food": ""}
 
 
 # --------------------------------------------------------------------------
@@ -197,30 +200,8 @@ def food_detail(food_id: str) -> html.Div:
 
 
 # --------------------------------------------------------------------------
-# 8 今日攝取
+# 今日紀錄清單、手動輸入
 # --------------------------------------------------------------------------
-def kcal_ring(item: dict) -> html.Div:
-    percent = item["percent"]
-    consumed, goal = item["consumed"], item["target"]
-    if consumed > goal:
-        side = [html.Strong(f"超過 {fmt(consumed - goal)} kcal", className="text-error")]
-    else:
-        side = [html.Span("還可攝取"), html.Strong(f"{fmt(goal - consumed)} kcal")]
-    return html.Div(
-        [
-            html.Div(
-                html.Div([html.Strong(fmt(consumed)), html.Span(f"/ {fmt(goal)} kcal", className="muted")],
-                         className="ring-center"),
-                className=f"ring status-{item['status']}",
-                style={"--pct": f"{min(percent, 100)}"},
-                role="img", **{"aria-label": f"熱量已攝取 {percent}%"},
-            ),
-            html.Div(side + [html.Span(f"達成 {percent}%", className="muted")], className="ring-side"),
-        ],
-        className="ring-card card",
-    )
-
-
 def nutrient_bar(key: str, item: dict) -> html.Div:
     kind_note = {"limit": "上限", "minimum": "至少"}.get(item["kind"], "目標")
     return html.Div(
@@ -236,18 +217,6 @@ def nutrient_bar(key: str, item: dict) -> html.Div:
         ],
         className="nutrient-bar",
     )
-
-
-def warnings(summary: dict) -> html.Div | None:
-    messages = []
-    for item in summary.values():
-        if item["status"] != "over":
-            continue
-        what = "每日上限" if item["kind"] == "limit" else "目標"
-        messages.append(f"{item['label']}已超過{what}（{fmt(item['consumed'])} / {fmt(item['target'], item['unit'])}）")
-    if not messages:
-        return None
-    return html.Div([icon("bell"), html.Ul([html.Li(m) for m in messages])], className="alert-card", role="alert")
 
 
 def meal_sections(logs: list[dict]) -> html.Div:
@@ -268,12 +237,19 @@ def meal_sections(logs: list[dict]) -> html.Div:
                     html.Div(
                         [
                             html.Div([html.Strong(log["name"]),
-                                      html.Span((f"{fmt(log['grams'])} g・" if log["grams"] else "手動輸入・")
+                                      html.Span(SOURCE_LABELS.get(log["source"], "")
+                                                + (f"{fmt(log['grams'])} g・" if log["grams"] else "")
                                                 + f"蛋白質 {fmt(log['protein_g'], 'g')}", className="food-sub")],
                                      className="food-main"),
                             html.Strong(f"{fmt(log['kcal'])} kcal", className="log-kcal"),
-                            html.Button(icon("trash"), id={"type": "log-delete", "index": log["id"]},
-                                        className="icon-btn", title="刪除這筆紀錄"),
+                            html.Div(
+                                [html.Button(icon("edit"), id={"type": "log-edit", "index": log["id"]},
+                                             className="icon-btn icon-btn-plain", title="重新編輯這一餐")
+                                 if log["source"] in MEAL_SOURCES else None,
+                                 html.Button(icon("trash"), id={"type": "log-delete", "index": log["id"]},
+                                             className="icon-btn", title="刪除這筆紀錄")],
+                                className="log-actions",
+                            ),
                         ],
                         className="log-row",
                     )
@@ -295,7 +271,7 @@ def manual_form() -> html.Details:
 
     return html.Details(
         [
-            html.Summary([icon("edit"), html.Span("手動輸入（找不到食物時）")]),
+            html.Summary([icon("edit"), html.Span("找不到？手動輸入")]),
             html.Div(
                 [
                     html.Label([html.Span("名稱", className="field-label"),
@@ -317,36 +293,61 @@ def manual_form() -> html.Details:
     )
 
 
-def intake_body(user_id: int) -> html.Div:
-    """今日攝取的主要內容；新增或刪除紀錄後整塊重新產生。"""
-    target = get_current_target(user_id)
-    if target is None:
-        return html.Div([html.P("尚未設定營養目標"), dcc.Link("填寫基本資料", href="/onboarding/profile", className="btn")],
-                        className="card")
+# --------------------------------------------------------------------------
+# F3.1 Choice：選擇「A 便當」或「B 其它」
+# --------------------------------------------------------------------------
+def mini_bento() -> html.Div:
+    return html.Div([html.Div(className="mini-main"),
+                     html.Div([html.Div(className="mini-side") for _ in range(3)], className="mini-sides")],
+                    className="mini-bento", **{"aria-hidden": "true"})
+
+
+def today_logs(user_id: int) -> html.Details:
     logs = list_logs(user_id)
-    summary = summarize_intake(logs, target)
-    day = today()
+    kcal = sum(log["kcal"] for log in logs)
+    return html.Details(
+        [html.Summary([icon("intake"), html.Span(f"今日已記錄 {len(logs)} 筆・{fmt(kcal)} kcal")]),
+         meal_sections(logs)],
+        className="card today-logs",
+    )
+
+
+def choice_page(user_id: int) -> html.Div:
     return html.Div(
         [
-            html.P(f"{day.month} 月 {day.day} 日（{WEEKDAYS[day.weekday()]}）", className="muted date-line"),
-            kcal_ring(summary["kcal"]),
-            warnings(summary),
-            html.Section([nutrient_bar(key, item) for key, item in summary.items() if key != "kcal"],
-                         className="card bars-card"),
-            html.P("糖：資料庫為總糖量（含水果、牛奶的天然糖），與添加糖上限比較僅供參考。", className="field-hint"),
-            html.Div([html.H3("今天吃了什麼"),
-                      dcc.Link([icon("plus"), html.Span("從資料庫新增")], href="/foods", className="btn btn-small")],
-                     className="section-head"),
-            meal_sections(logs),
-            manual_form(),
+            html.P("這一餐吃了什麼？", className="choice-title"),
+            dcc.Link([html.Span("A", className="choice-letter"),
+                      html.Div([html.Strong("便當"), html.Span("一格主食、三格配菜，把菜色放進便當盒", className="muted")],
+                               className="choice-text"),
+                      mini_bento()],
+                     href="/intake/bento?new=1", className="choice-card"),
+            dcc.Link([html.Span("B", className="choice-letter"),
+                      html.Div([html.Strong("其它"), html.Span("早午餐、麵食、輕食、營養資料庫、AI 助手", className="muted")],
+                               className="choice-text"),
+                      html.Span(icon("search"), className="choice-icon")],
+                     href="/intake/other?new=1", className="choice-card"),
+            html.Div(today_logs(user_id), id="intake-body"),
         ],
-        className="stack",
+        className="stack meal-page",
     )
 
 
 def render(page, params, ctx):
+    from . import meal
+
+    query = ctx.get("query") or {}
     if page.path == "/foods":
         return food_database()
     if page.path == "/food/<id>":
         return food_detail(params.get("id", ""))
-    return html.Div(intake_body(ctx["user_id"]), id="intake-body")
+    if page.path == "/intake/bento":
+        return meal.bento_page(query)
+    if page.path == "/intake/portion":
+        return meal.portion_page()
+    if page.path == "/intake/done":
+        return meal.done_page(ctx["user_id"])
+    if page.path == "/intake/other":
+        return meal.other_page(query)
+    if page.path == "/intake/ai":
+        return meal.ai_page()
+    return choice_page(ctx["user_id"])

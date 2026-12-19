@@ -1,7 +1,9 @@
-"""飲食紀錄的存取（Wireflow 8 今日攝取、8.1 加入今日紀錄）。"""
+"""飲食紀錄的存取：單項食物（營養資料庫、手動輸入）與一整餐（便當、其它、AI）。"""
 
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
+
+import json
 
 from .db import transaction
 from .nutrition import NUTRIENT_RULES
@@ -28,20 +30,66 @@ def default_meal() -> str:
 
 
 def add_log(user_id: int, *, meal: str, name: str, nutrients: dict, source: str,
-            food_id: str | None = None, grams: float | None = None, log_date: date | None = None) -> int:
+            food_id: str | None = None, grams: float | None = None, log_date: date | None = None,
+            restaurant_id: str | None = None, items: list[dict] | None = None) -> int:
+    """新增一筆紀錄；items 為一餐的明細（見 save_meal），會一起寫入 intake_items。"""
     if meal not in MEALS:
         raise ValueError("餐別不正確")
     values = {key: float(nutrients.get(key) or 0) for key in NUTRIENT_KEYS}
     with transaction() as connection:
         cursor = connection.execute(
             f"""
-            INSERT INTO intake_logs (user_id, log_date, meal, source, food_id, name, grams, {", ".join(NUTRIENT_KEYS)})
-            VALUES (?, ?, ?, ?, ?, ?, ?, {", ".join("?" for _ in NUTRIENT_KEYS)})
+            INSERT INTO intake_logs (user_id, log_date, meal, source, food_id, restaurant_id, name, grams,
+                                     {", ".join(NUTRIENT_KEYS)})
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, {", ".join("?" for _ in NUTRIENT_KEYS)})
             """,
-            (user_id, (log_date or today()).isoformat(), meal, source, food_id, name.strip(), grams,
+            (user_id, (log_date or today()).isoformat(), meal, source, food_id, restaurant_id, name.strip(), grams,
              *values.values()),
         )
-        return cursor.lastrowid
+        log_id = cursor.lastrowid
+        for item in items or []:
+            connection.execute(
+                f"""
+                INSERT INTO intake_items (log_id, grp, slot, dish_id, food_id, name, portion, unit, grams, overrides,
+                                          {", ".join(NUTRIENT_KEYS)})
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, {", ".join("?" for _ in NUTRIENT_KEYS)})
+                """,
+                (log_id, item["group"], item.get("slot"), item["id"] if item["kind"] == "dish" else None,
+                 item["id"] if item["kind"] == "food" else None, item["name"], item["portion"], item["unit"],
+                 item["grams"], json.dumps(item.get("overrides") or {}, ensure_ascii=False),
+                 *[float(item["nutrients"].get(key) or 0) for key in NUTRIENT_KEYS]),
+            )
+        return log_id
+
+
+def save_meal(user_id: int, draft: dict, meal: str, name: str | None = None) -> int:
+    """把「這一餐」草稿存成一筆紀錄＋明細；份數為 0 的項目不存。"""
+    from .data.restaurants import get_restaurant
+    from .meal_draft import counted_items, totals
+    from .data.dishes import item_info
+
+    items = []
+    for item in counted_items(draft):
+        info = item_info(item)
+        if info:
+            items.append({**item, **info})
+    if not items:
+        raise ValueError("這一餐還沒有任何餐點")
+    restaurant = get_restaurant(draft.get("restaurant_id") or "")
+    route = draft.get("route_label") or draft.get("route")
+    route_label = {"bento": "便當", "other": "餐點", "ai": "AI 辨識"}.get(route, "餐點")
+    names = "、".join(item["name"] for item in items[:3]) + ("等" if len(items) > 3 else "")
+    title = name or (f"{restaurant['name']} {route_label}" if restaurant else f"{route_label}：{names}")
+    source = route if route in {"bento", "other", "ai"} else "other"
+    return add_log(user_id, meal=meal, name=title, nutrients=totals({"items": [i for i in draft["items"] if float(i.get("portion", 0)) > 0]}),
+                   source=source, grams=round(sum(item["grams"] for item in items), 1),
+                   restaurant_id=draft.get("restaurant_id"), items=items)
+
+
+def log_items(log_id: int) -> list[dict]:
+    with transaction() as connection:
+        rows = connection.execute("SELECT * FROM intake_items WHERE log_id = ? ORDER BY id", (log_id,)).fetchall()
+    return [dict(row) for row in rows]
 
 
 def list_logs(user_id: int, log_date: date | None = None) -> list[dict]:

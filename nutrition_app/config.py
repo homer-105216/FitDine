@@ -1,6 +1,7 @@
 """集中管理資料路徑、營養欄位對照與分類名稱。"""
 
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 APP_TITLE = "FitDine"
 APP_TAGLINE = "健康餐查詢與營養管理"
@@ -10,10 +11,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = BASE_DIR / "datasets" / "raw"
 PROCESSED_DIR = BASE_DIR / "datasets" / "processed"
 
-# 原始資料（由 data.gov.tw 下載）
-RESTAURANT_FILE = RAW_DIR / "RestaurantList.json"            # 餐飲－觀光資訊資料庫
-SERVICE_TIME_FILE = RAW_DIR / "RestaurantServiceTimeList.json"
-FOOD_RAW_FILE = RAW_DIR / "FoodNutrition.json"                # 食藥署 食品營養成分資料集（長格式）
+# 原始資料：食藥署 食品營養成分資料集（長格式，> 100 MB，不進 git）
+FOOD_RAW_FILE = RAW_DIR / "FoodNutrition.json"
 
 # 使用者資料（SQLite，不納入版本控制）
 INSTANCE_DIR = BASE_DIR / "instance"
@@ -21,32 +20,21 @@ DB_FILE = INSTANCE_DIR / "app.db"
 SECRET_KEY_FILE = INSTANCE_DIR / "secret_key"
 SESSION_DAYS = 30
 
-# 自行整理的健康餐店家與菜單（地圖搜尋使用）
+# 自行整理的資料
 CURATED_DIR = BASE_DIR / "datasets" / "curated"
-PLACES_FILE = CURATED_DIR / "healthy_restaurants.csv"
-MENU_FILE = CURATED_DIR / "menu_items.csv"
-# 臺南市政府衛生局「輔導推動健康餐飲店」（政府資料開放平臺下載，已含經緯度）
-BUREAU_FILE = RAW_DIR / "TainanHealthBureauRestaurants.csv"
-BUREAU_SOURCE_URL = "https://data.gov.tw/dataset/101530"
-BUREAU_DOWNLOADED = "2026-11-05"
+RESTAURANT_FILE = CURATED_DIR / "kaohsiung_healthy_restaurants.csv"   # 高雄健康餐廳（scripts/build_restaurants.py）
+DISH_FILE = CURATED_DIR / "bento_dishes.csv"                          # 便當菜色配方
+MEAL_FILE = CURATED_DIR / "common_meals.csv"                          # 常見外食配方
+REWARD_FILE = CURATED_DIR / "rewards.csv"                             # 集點優惠（展示用）
 
-# 店家類別：curated＝自行整理的健康餐盒店、bureau＝衛生局輔導健康餐飲店
-PLACE_KINDS = {
-    "box": "健康餐盒",
-    "bureau": "衛生局輔導",
-}
+TAIPEI = ZoneInfo("Asia/Taipei")
 
-# 地圖預設中心（市政府附近）
-CITY_CENTERS = {
-    "臺南市": (22.9917, 120.2047),
-    "高雄市": (22.6273, 120.3014),
-}
+# 雷達的預設位置：無法定位或不在高雄時使用（捷運美麗島站）
+DEFAULT_LOCATION = {"lat": 22.6313, "lon": 120.3020, "label": "美麗島站"}
+FAR_AWAY_M = 30_000          # 離資料範圍中心超過 30 km 視為不在高雄
 
 # 前處理後資料（由 scripts/build_food_table.py 產生）
 FOOD_TABLE_FILE = PROCESSED_DIR / "foods.csv"
-
-# Persona 所在城市（Rebecca：台南；Bruce：高雄）
-TARGET_CITIES = ["臺南市", "高雄市"]
 
 # 原始「分析項」→ App 內使用的英文欄位名稱（數值皆為每 100 克）。
 # 熱量採「修正熱量」（扣除膳食纖維後的熱量），與一般營養標示較一致。
@@ -65,44 +53,4 @@ NUTRIENT_FIELDS = {
     "鉀": "potassium_mg",
     "鈣": "calcium_mg",
     "鐵": "iron_mg",
-}
-
-# 判斷「健康餐」店家：菜色分類代碼 204（健康飲食）或店名／簡介含以下關鍵字。
-HEALTHY_CUISINE_CODES = {204}
-HEALTHY_KEYWORDS = ["健康餐", "健身餐", "餐盒", "沙拉", "輕食", "低卡", "減脂", "舒肥", "水煮", "高蛋白", "健康飲食"]
-
-# 依交通部觀光資料標準 V2.1 將 CuisineClassEnum 代碼轉為中文名稱（沿用 Demo）。
-CUISINE_LABELS = {
-    1: "台灣小吃／台菜",
-    2: "中式料理",
-    3: "港式料理",
-    4: "日式料理",
-    5: "韓式料理",
-    96: "南亞料理",
-    97: "東南亞料理",
-    98: "美式／歐式料理",
-    99: "其他異國料理",
-    100: "夜市小吃",
-    101: "甜點冰品",
-    102: "麵包糕點",
-    103: "咖啡／茶等非酒精飲品",
-    104: "酒類飲品",
-    105: "燒烤／鐵板燒",
-    106: "火鍋",
-    107: "海鮮",
-    108: "牛排",
-    109: "速食",
-    110: "連鎖餐飲",
-    111: "吃到飽",
-    112: "便當／自助餐",
-    113: "牛肉麵",
-    114: "粥品",
-    115: "地方特產",
-    116: "伴手禮",
-    200: "純素飲食",
-    201: "素食飲食",
-    202: "清真飲食",
-    203: "無麩質飲食",
-    204: "健康飲食",
-    254: "其他",
 }

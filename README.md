@@ -1,10 +1,11 @@
 # FitDine：健康餐查詢與營養管理
 
-商管軟體設計期中專案。以 Python **Dash** 開發的健康餐查詢與營養管理網站，
+商管軟體設計期末專案。以 Python **Dash** 開發的健康餐查詢與營養管理網站，
 介面依 Wireflow v2.1 的手機 App 設計，支援 RWD（手機／平板／桌機）與 PWA（可安裝到主畫面）。
 專案架構參考課程範例 `BMSD_dash_demo`。
 
 - 資料集與 `BMSD_dash_demo` 改動說明：[`docs/資料集與架構來源說明.md`](docs/資料集與架構來源說明.md)
+- 期末改版的需求與設計：見組內共用的「FitDine 期末改版需求規格書」
 
 ---
 
@@ -46,7 +47,7 @@ python3 -m venv .venv
 ### 開始使用
 
 1. 看到 `Dash is running on http://127.0.0.1:8050/` 後，用 Chrome 或 Edge 開啟 <http://127.0.0.1:8050>
-2. 按「註冊」建立帳號 → 填寫基本資料 → 系統計算每日營養目標 → 進入首頁
+2. 按「註冊」建立帳號 → 填寫基本資料 → 系統計算每日營養目標 → 進入健康餐雷達
 3. 停止網站：在終端機按 `Ctrl + C`
 
 > - 之後每次啟動只要做第 1、4 步。
@@ -60,53 +61,54 @@ python3 -m venv .venv
 | `py` 不是內部或外部命令 | 改用 `python -m venv .venv`；仍不行代表 Python 沒加入 PATH，重新安裝並勾選「Add python.exe to PATH」 |
 | `Address already in use`／8050 埠被占用 | 已經有一個網站在執行，先關掉那個終端機視窗，或在原視窗按 `Ctrl + C` |
 | 畫面樣式怪怪的、跳出 *Callback failed: the server did not respond* | 伺服器剛重新啟動（修改程式碼或 `git pull` 後會自動重啟）。按 `Ctrl + F5` 強制重新整理 |
-| 地圖是空白的 | 地圖圖資來自 OpenStreetMap，需要網路 |
-| 按「定位」沒反應 | 瀏覽器詢問位置權限時請按允許；定位只能在 `127.0.0.1`／`localhost` 或 HTTPS 下使用 |
+| 雷達顯示「預設：美麗島站」 | 瀏覽器詢問位置權限時請按允許；定位只能在 `127.0.0.1`／`localhost` 或 HTTPS 下使用。不在高雄時也會改用美麗島站，可改選行政區 |
+| 掃描 QR Code 打不開相機 | 相機同樣只能在 `localhost` 或 HTTPS 下使用；也可以輸入 QR Code 下方的店家代碼 |
+| 期中版的飲食紀錄不見了？ | 第一次啟動期末版時會自動升級資料庫，舊紀錄都會保留，可在「紀錄」頁的「今日已記錄」查看 |
 | 想清除所有帳號重新開始 | 關閉網站後刪除 `instance` 資料夾，下次啟動會自動重建 |
 
 ---
 
 ## 2. 功能與頁面
 
-| Wireflow | 網址 | 功能 |
+| 編號 | 網址 | 功能 |
 | --- | --- | --- |
-| 1–2.2 | `/welcome` `/login` `/signup` `/forgot-password` | 歡迎、登入、註冊、忘記密碼（展示版不寄信） |
-| 3 | `/onboarding/profile` | 基本資料：身體資料、活動量、目標、健康狀況 → 計算每日營養目標 |
-| 5 | `/` | 首頁：今日攝取摘要、六個功能入口（通知、好友邀請顯示紅點數字） |
-| 6、6.1、6.2、6.1.1 | `/map` `/map/nearby` `/map/search` `/restaurant/<id>` | 健康餐地圖：城市／類別篩選、定位依距離排序、搜尋、店家詳細與菜單營養 |
-| 7、7.1、7.1.1 | `/goals` `/notifications` `/goals/achieved` | 營養目標：今日進度、7 天趨勢、自訂目標、更新體重重算；即時通知；達成頁 |
-| 7.2–7.2.2 | `/checkin` `/achievements` `/report` | 打卡、成就、報告：**未製作**（占位頁） |
-| 8、8.1、10 | `/intake` `/food/<id>` `/foods` | 今日攝取、食物營養與份量換算、營養資料庫搜尋、手動輸入 |
-| 9、9.1 | `/social` `/social/ranking` | 交友系統：好友代碼、加好友、邀請、好友排名 |
-| 11–11.3 | `/settings` `/settings/profile` `/settings/accounts` `/settings/invite` | 使用者設定、個人資料、修改密碼、邀請朋友 |
-| 12 | `/logout` | 登出，回到歡迎頁 |
-| — | `/dev/data` | 開發用：檢查各資料集載入筆數 |
+| 1–3 | `/welcome` `/login` `/signup` `/forgot-password` `/onboarding/profile` | 歡迎、登入、註冊、忘記密碼、基本資料 → 計算每日營養目標 |
+| F1 | `/radar` | **健康餐雷達**（登入後第一頁）：只列出現在營業中的店家，可選半徑、類別，依距離或評分排序，即將休息會提醒 |
+| F1.1 | `/restaurant/<id>` | 店家資訊：營業狀態、一週營業時間、Google 地圖導航、到店集點 |
+| F2 | `/stamps` `/stamps/scan` `/stamps/claim` `/stamps/coupon/<id>` | **到店集點**：掃描店家 QR Code 集點、兌換優惠（展示用）、優惠券核銷 |
+| F3 | `/intake` → `/intake/bento` → `/intake/portion` → `/intake/done` | **營養紀錄**：選「便當」或「其它」→ 把菜放進便當盒 → 依分區新增菜色、用拉桿調份量 → 紀錄完成（吉祥物） |
+| F4 | `/intake/other` `/intake/ai` | 其它：常見外食、營養資料庫、手動輸入；成分面板；AI 助手（示範結果） |
+| F5 | `/intake/done`、`/goals` | 吉祥物：依當天營養目標顯示初階小怪獸／進化怪獸／疲憊小豬 |
+| 7 | `/goals` `/notifications` `/goals/achieved` | 營養目標：今日進度、7 天趨勢（含每日吉祥物）、自訂目標、更新體重；通知 |
+| 10、8.1 | `/foods` `/food/<id>` | 營養資料庫與詳細營養含量 |
+| 9 | `/social` `/social/ranking` | 交友系統：好友代碼、加好友、好友排名 |
+| 11–12 | `/settings…` `/logout` | 使用者設定、登出 |
+| 開發用 | `/dev/data` `/dev/qrcodes` | 檢查資料集筆數；列印 301 家店的集點 QR Code |
 
-社交功能只做交友系統；Wireflow 的家人偵測（9.2）、週記（9.3）、病友社群（9.4）不在本次範圍。
+期中版的網址（`/`、`/map`、`/checkin`…）會自動導向新頁面。
 
 ### 主要規則
 
-- **登入**：未登入只能看歡迎／登入／註冊／忘記密碼；已登入但沒填基本資料會被導向基本資料頁。密碼以 scrypt 雜湊儲存。
-- **營養目標**（`nutrition_app/nutrition.py` 開頭有完整依據）：
-  Mifflin-St Jeor 基礎代謝率 × 活動係數，依目標調整（減脂 −15%、增肌 +10%）；
-  蛋白質一般 1.1 g/kg、增肌／減脂 1.6 g/kg（BMI ≥ 24 時以理想體重計算）；脂肪 25% 熱量；
-  膳食纖維每 1,000 kcal 14 g；鈉上限 2,400 mg；添加糖上限 10% 熱量。只適用 18 歲以上成人。
-- **今日目標達成**：熱量在目標 ±10%、蛋白質達標、鈉與糖未超過上限。
-- **通知**：每次開啟時依當天紀錄與時間即時產生（不儲存）。
-- **好友排名**：本週分數＝最近 7 天每日分數平均（未記錄為 0），每日分數＝熱量接近度與蛋白質達成度各半。
-  好友只看得到名字、分數與記錄天數，看不到飲食明細與身體資料。
-- **地圖店家**：綠色＝健康餐盒（自行整理，台南 16、高雄 20 家）；橘色＝臺南市衛生局輔導健康餐飲店（162 家）。
+- **營養目標**（`nutrition_app/nutrition.py` 開頭有完整依據）：Mifflin-St Jeor 基礎代謝率 × 活動係數，依目標調整（減脂 −15%、增肌 +10%）；
+  蛋白質一般 1.1 g/kg、增肌／減脂 1.6 g/kg；脂肪 25% 熱量；膳食纖維每 1,000 kcal 14 g；鈉上限 2,400 mg；添加糖上限 10% 熱量。
+- **營業狀態**（`time_utils.py`）：跨夜時段（例如 11:00–00:30）延伸到隔天，前後相連的時段合併；離休息 30 分鐘內為「即將休息」。
+  營業時間未提供的 5 家店無法確認是否營業，不列入雷達。
+- **集點**（`stamps.py`）：店家營業中（或休息後 30 分鐘內）、同一家店每天 1 點、每人每天最多 3 點、有定位時需在 300 m 內。
+  QR Code 內含以 `instance/secret_key` 簽章的網址，**每台電腦產生的 QR Code 不同**，展示時請用同一個網站的 `/dev/qrcodes`。
+- **份量換算**：克數 ＝ 拉桿份數 × 1 單位克數（白飯 1 碗 200 g、配菜 1 碟 100 g…）；菜色營養 ＝ 配方中各食材的營養加總。
+  配方與單位克數為初步估算，可用 `python scripts/check_bento_dishes.py` 檢查。
+- **吉祥物**：熱量 > 目標 110% → 疲憊小豬；今日目標達成（熱量 ±10%、蛋白質達標、鈉與糖未超過上限）→ 進化怪獸；其餘 → 初階小怪獸。
+- **AI 助手**：本期未串接外部 API，按「辨識」會載入固定的示範結果；之後只需改 `nutrition_app/ai_vision.py`。
 
 ### RWD 與 PWA
 
 | 螢幕寬度 | 版面 |
 | --- | --- |
-| < 768px 手機 | 上方標題列（返回／標題／個人設定）＋ 底部分頁列 |
+| < 768px 手機 | 上方標題列（返回／標題／個人設定）＋ 底部分頁列（雷達、紀錄、集點、目標、好友） |
 | 768–1023px 平板 | 同手機，內容加寬 |
-| ≥ 1024px 桌機 | 左側導覽欄（含登出）取代底部分頁列 |
+| ≥ 1024px 桌機 | 左側導覽欄（含營養資料庫、設定、登出）取代底部分頁列 |
 
-PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App；離線時仍可開啟外框。
-手機安裝需要 HTTPS（本機 `localhost` 除外）。
+PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App。手機安裝、定位、相機都需要 HTTPS（本機 `localhost` 除外）。
 
 ---
 
@@ -116,24 +118,28 @@ PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App；�
 
 | 檔案 | 來源 | 用途 |
 | --- | --- | --- |
-| `datasets/processed/foods.csv` | 食藥署「食品營養成分資料集」轉換而成 | 營養資料庫、份量換算（2,213 種食材） |
-| `datasets/curated/healthy_restaurants.csv` | 自行整理（愛食記、蕃新聞等） | 地圖：健康餐盒店家（36 家，已含座標） |
-| `datasets/curated/menu_items.csv` | 自行整理 | 店家菜單營養（目前 1 筆） |
-| `datasets/raw/TainanHealthBureauRestaurants.csv` | 臺南市政府衛生局（政府資料開放平臺） | 地圖：衛生局輔導健康餐飲店（162 家） |
-| `datasets/raw/RestaurantList.json` 等 | 交通部觀光署「餐飲－觀光資訊資料庫」 | 僅 `/dev/data` 評估用，未用於地圖 |
+| `datasets/curated/kaohsiung_healthy_restaurants.csv` | 組員整理的高雄健康餐廳（Google 地圖），由 `scripts/build_restaurants.py` 產生 | 雷達、店家資訊、集點（301 家） |
+| `datasets/raw/kaohsiung_healthy_restaurants_source.csv` | 上面那份的原始檔（原名「Healthy Meal Restaurant List.xlsx - 餐廳資料.csv」） | 只供重新產生使用 |
+| `datasets/processed/foods.csv` | 食藥署「食品營養成分資料集」轉換而成 | 營養資料庫、菜色配方的營養（2,213 種食材） |
+| `datasets/curated/bento_dishes.csv` | 自行整理（初步估算） | 便當菜色：主食、主菜、配菜、湯品 |
+| `datasets/curated/common_meals.csv` | 自行整理（初步估算） | 其它頁的常見外食：早午餐、麵食、輕食、飯類 |
+| `datasets/curated/rewards.csv` | 自行設定（展示用） | 集點可兌換的優惠 |
 | `datasets/raw/FoodNutrition.json` | 食藥署原始檔（>100 MB） | **不在 git 中**；只有要重新產生 `foods.csv` 時才需要 |
 
 ### 資料維護腳本（一般使用不需要執行）
 
 ```powershell
+# 餐廳原始檔更新後：重新產生整理後的餐廳資料（營業時間的修正寫在腳本裡的 HOURS_FIXES）
+.venv\Scripts\python scripts\build_restaurants.py
+
+# 修改便當菜色或常見餐點後：檢查食材編號，並印出每道菜 1 單位的熱量、蛋白質、鈉
+.venv\Scripts\python scripts\check_bento_dishes.py
+
 # 食藥署營養資料更新時：先把新檔放到 datasets/raw/FoodNutrition.json，再重新產生 foods.csv
 .venv\Scripts\python scripts\build_food_table.py
-
-# 在 healthy_restaurants.csv 新增店家後：補上新店家的經緯度（需要網路，只處理還沒有座標的店家）
-.venv\Scripts\python scripts\geocode_restaurants.py
 ```
 
-店家或菜單 CSV 可以直接用文字編輯器修改（UTF-8），網站不用重新啟動。
+CSV 可以直接用文字編輯器修改（UTF-8），網站不用重新啟動（菜色表除外，需重新啟動）。
 Excel 開啟後另存時請選「CSV UTF-8」，避免中文亂碼。
 
 ---
@@ -142,30 +148,33 @@ Excel 開啟後另存時請選「CSV UTF-8」，避免中文亂碼。
 
 ```
 FitDine/
-├── app.py                  啟動入口（python app.py）
+├── app.py                  啟動入口（python app.py；部署時使用 app:server）
 ├── requirements.txt        套件清單
 ├── nutrition_app/          主程式
 │   ├── __init__.py         create_app()：建立 Dash、登入 session、資料庫、PWA、版面、回呼
-│   ├── config.py           路徑與共用設定
-│   ├── routes.py           路由表：每個 Wireflow 畫面的網址、標題、返回頁、導覽項目
-│   ├── layout.py           App 外框：側欄、標題列、內容區、底部分頁列
+│   ├── config.py           路徑與共用設定（預設位置：美麗島站）
+│   ├── routes.py           路由表：每個畫面的網址、標題、返回頁、導覽項目、舊網址導向
+│   ├── layout.py           App 外框：側欄、標題列、內容區、底部分頁列；定位與「這一餐」草稿的 Store
 │   ├── components.py       共用元件：圖示、導覽、選項按鈕組 choice_group
-│   ├── figures.py          Plotly 地圖
+│   ├── figures.py          Plotly 雷達圖
 │   ├── pwa.py              PWA 設定與路由
 │   │
-│   ├── db.py               SQLite 資料表與自動更新欄位
+│   ├── db.py               SQLite 資料表與自動升級
 │   ├── auth.py             註冊、登入、登出、修改密碼
 │   ├── profiles.py         個人資料、營養目標（含歷史）
-│   ├── intake.py           飲食紀錄
+│   ├── intake.py           飲食紀錄：單項食物與一整餐（含明細）
+│   ├── meal_draft.py       「這一餐」草稿的純函式：加入、移除、份量、便當格位置、合計
 │   ├── nutrition.py        營養目標計算與攝取彙總（純計算，不含介面）
-│   ├── goals.py            目標達成判斷、通知規則
+│   ├── goals.py            目標達成判斷、通知規則、吉祥物狀態
+│   ├── stamps.py           集點規則、QR Code 簽章、點數、優惠兌換
+│   ├── ai_vision.py        AI 圖像辨識（目前回傳示範結果）
 │   ├── friends.py          好友關係、排名分數
-│   ├── time_utils.py       營業時間解析
+│   ├── time_utils.py       營業時間解析與營業狀態
 │   │
-│   ├── data/               讀取資料集：foods.py、places.py、restaurants.py
+│   ├── data/               讀取資料集：foods.py、restaurants.py、dishes.py
 │   ├── pages/              各頁面內容：一個功能分區一個檔案，提供 render(page, params, ctx)
 │   └── callbacks/          各頁面互動：一個功能分區一個檔案，提供 register_callbacks(app)
-├── assets/                 style.css、pwa.js、圖示（Dash 自動載入）
+├── assets/                 style.css、pwa.js、scanner.js、圖示、吉祥物（mascot/）、QR Code 掃描套件（vendor/）
 ├── pwa/                    manifest、Service Worker、離線頁
 ├── scripts/                資料維護腳本
 ├── datasets/               raw（原始下載）、processed（轉換後）、curated（自行整理）
@@ -176,24 +185,26 @@ FitDine/
 | 功能分區 | 頁面 `pages/` | 互動 `callbacks/` | 商業邏輯 |
 | --- | --- | --- | --- |
 | 登入流程 | `onboarding.py` | `onboarding.py` | `auth.py`、`nutrition.py`、`profiles.py` |
-| 首頁 | `home.py` | `home.py`（目前無互動） | — |
-| 地圖搜尋 | `search_map.py` | `search_map.py` | `data/places.py`、`figures.py` |
-| 營養目標 | `goals.py` | `goals.py` | `goals.py`、`profiles.py` |
-| 營養紀錄 | `intake.py` | `intake.py` | `intake.py`、`data/foods.py` |
+| F1 健康餐雷達 | `radar.py` | `radar.py` | `data/restaurants.py`、`time_utils.py`、`figures.py` |
+| F2 到店集點 | `stamps.py` | `stamps.py` | `stamps.py` |
+| F3、F4 營養紀錄 | `intake.py`（Choice、資料庫）、`meal.py`（便當、調整攝取狀況、完成、其它、AI） | `intake.py`、`meal.py` | `meal_draft.py`、`data/dishes.py`、`intake.py`、`ai_vision.py` |
+| 營養目標、F5 吉祥物 | `goals.py` | `goals.py` | `goals.py`、`profiles.py` |
 | 好友 | `social.py` | `social.py` | `friends.py` |
 | 使用者設定 | `settings.py` | `settings.py` | `auth.py` |
 | 頁面切換 | — | `navigation.py` | `routes.py` |
-| 選項按鈕組 | — | `choice.py`（瀏覽器端執行） | `components.py` |
-| 開發工具 | `dev.py` | — | `data/` |
+| 開發工具 | `dev.py` | — | `data/`、`stamps.py` |
 
-### 資料庫（`instance/app.db`，第一次啟動自動建立）
+### 資料庫（`instance/app.db`，第一次啟動自動建立；期中版的資料庫會自動升級，舊資料保留）
 
 | 資料表 | 內容 |
 | --- | --- |
 | `users` | 帳號、密碼雜湊、好友代碼 |
 | `profiles` | 身體資料、活動量、目標、健康狀況 |
 | `targets` | 每日營養目標（每次變更新增一筆，保留歷史） |
-| `intake_logs` | 飲食紀錄（新增當下換算好營養數值） |
+| `intake_logs` | 飲食紀錄：一筆＝一餐或一項食物（新增當下換算好營養數值）；`source` 為 food／manual／bento／other／ai |
+| `intake_items` | 一餐的明細（每樣菜的份數、克數、成分調整、營養），用來重新編輯 |
+| `stamps` | 到店集點（同一使用者、同一店家、同一天只有一筆） |
+| `coupons` | 兌換的優惠券與使用時間 |
 | `friendships` | 好友邀請與好友關係 |
 
 ---
@@ -204,12 +215,16 @@ FitDine/
 
 1. 在 `nutrition_app/routes.py` 的 `PAGES` 加入網址（或修改既有頁面）
 2. 在 `nutrition_app/pages/` 對應的檔案寫 `render(page, params, ctx)`；新分區需在 `pages/__init__.py` 的 `RENDERERS` 登記
+   - `ctx` 內有 `user_id`、`query`（網址 `?` 後的參數）、`location`（瀏覽器定位結果）
 3. 按鈕、表單等互動寫在 `nutrition_app/callbacks/` 對應檔案的 `register_callbacks(app)`；新檔案需在 `callbacks/__init__.py` 登記
 
 **注意事項**
 
 - 單選／複選請使用 `components.choice_group()`，不要用 `dcc.RadioItems`／`dcc.Checklist`
   （Dash 4 改版後這兩個元件的 HTML 結構不同，樣式會失效）。回呼讀取值：`Input(choice_id("名稱"), "data")`
+- pattern-matching 的元件 id（`{"type": ..., "index": ...}`）裡的 `index` 請用英文或數字；用中文時按鈕觸發會對不上
+  （例如分區改用 `data/dishes.py` 的 `GROUP_KEYS`）
+- 「這一餐」的草稿存在 `dcc.Store(id="meal-draft")`；拉桿只更新數字，分區只在新增、移除時重畫，避免回呼迴圈
 - 修改 `pwa/sw.js` 的快取內容後，請把 `CACHE_VERSION` 加 1
 - `app.py` 以 debug 模式執行：存檔後伺服器自動重啟，瀏覽器請按 `Ctrl + F5`
-- 營養建議值僅供參考，頁面上已註明不取代醫師或營養師建議
+- 營養建議值與菜色營養僅供參考，頁面上已註明不取代醫師或營養師建議

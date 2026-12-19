@@ -7,3 +7,6 @@ plotly>=7.0,<8.0
 
 # 時區資料：Windows 沒有內建時區資料庫，zoneinfo 需要這個套件才能使用 Asia/Taipei
 tzdata
+
+# 產生店家與優惠券的 QR Code（純 Python，沒有其他相依套件）
+segno
