@@ -15,13 +15,14 @@ from ..data.foods import get_food
 from ..data.restaurants import get_restaurant
 from ..intake import MEALS, default_meal, delete_log, save_meal
 from ..meal_draft import (add_item, bento_layout, counted_items, ensure, get_item, grouped, new_draft, remove_item,
-                          set_overrides, set_portion)
-from ..pages.meal import (bento_box, bento_grid, detail_content, group_subtotal, item_label, other_grid,
-                          picker_content, portion_sections, summary_panel)
+                          set_overrides, set_portion, set_position)
+from ..pages.meal import (bento_box, bento_grid, bento_totals, detail_content, group_subtotal, item_label, other_grid,
+                          picker_content, piece_toolbar, portion_sections, summary_panel)
 from .intake import clicked_value
 from .onboarding import error_list
 
 MODAL_OPEN, MODAL_CLOSED = "modal is-open", "modal"
+STEP = 0.25          # 便當盒「−／＋」每次調整的份數，也是最小份數
 
 
 def _portion_outputs(draft):
@@ -53,16 +54,63 @@ def register_callbacks(app):
         Output("bento-box-wrap", "children"),
         Output("bento-next", "className"),
         Output("bento-restaurant", "children"),
+        Output("piece-toolbar", "children"),
+        Output("bento-totals", "children"),
         Input("meal-draft", "data"),
+        Input("bento-selected", "data"),
     )
-    def render_bento(draft):
+    def render_bento(draft, selected):
         draft = draft or new_draft()
+        if selected and not get_item(draft, selected):
+            selected = None
         ready = bool(draft.get("items"))
         restaurant = get_restaurant(draft.get("restaurant_id") or "")
         chip = (html.Div([icon("stamp"), html.Span(f"記錄在「{restaurant['name']}」的這一餐")], className="notice-card")
                 if restaurant else None)
-        return (bento_box(bento_layout(draft), removable=True),
-                "btn btn-block" if ready else "btn btn-block is-disabled", chip)
+        return (bento_box(bento_layout(draft), interactive=True, selected=selected),
+                "btn btn-block" if ready else "btn btn-block is-disabled", chip,
+                piece_toolbar(draft, selected), bento_totals(draft))
+
+    # 拖曳放大縮小（assets/bento.js 在放開時寫入 bento-resize）
+    @app.callback(
+        Output("meal-draft", "data", allow_duplicate=True),
+        Input("bento-resize", "data"),
+        State("meal-draft", "data"),
+        prevent_initial_call=True,
+    )
+    def resize_piece(change, draft):
+        if not change or not draft or not get_item(draft, change.get("key")):
+            return no_update
+        return set_portion(draft, change["key"], max(float(change.get("portion") or 0), STEP))
+
+    # 自由拖曳移動位置（assets/bento.js 在放開時寫入 bento-move）
+    @app.callback(
+        Output("meal-draft", "data", allow_duplicate=True),
+        Input("bento-move", "data"),
+        State("meal-draft", "data"),
+        prevent_initial_call=True,
+    )
+    def move_piece(change, draft):
+        if not change or not draft or not get_item(draft, change.get("key")):
+            return no_update
+        return set_position(draft, change["key"], float(change.get("x", 50)), float(change.get("y", 50)))
+
+    @app.callback(
+        Output("meal-draft", "data", allow_duplicate=True),
+        Input({"type": "piece-step", "index": ALL}, "n_clicks"),
+        State("meal-draft", "data"),
+        prevent_initial_call=True,
+    )
+    def step_piece(_clicks, draft):
+        value = clicked_value()
+        if value is None or not draft:
+            return no_update
+        key, _, sign = value.rpartition("|")
+        item = get_item(draft, key)
+        if item is None:
+            return no_update
+        portion = float(item["portion"]) + (STEP if sign == "+" else -STEP)
+        return set_portion(draft, key, min(max(portion, STEP), 1.5))
 
     @app.callback(
         Output("bento-grid", "children"),
@@ -75,6 +123,7 @@ def register_callbacks(app):
     @app.callback(
         Output("meal-draft", "data", allow_duplicate=True),
         Output("bento-message", "children"),
+        Output("bento-selected", "data", allow_duplicate=True),
         Input({"type": "bento-add", "index": ALL}, "n_clicks"),
         State("meal-draft", "data"),
         State(choice_id("bento-tab"), "data"),
@@ -83,9 +132,10 @@ def register_callbacks(app):
     def bento_add(_clicks, draft, tab):
         dish_id = clicked_value()
         if dish_id is None:
-            return no_update, no_update
+            return no_update, no_update, no_update
         draft, error = add_item(ensure(draft, "bento"), "dish", dish_id, tab=tab, require_slot=True)
-        return draft, error
+        # 新加入的菜自動選取，方便直接調整大小
+        return draft, error, (no_update if error else draft["items"][-1]["key"])
 
     @app.callback(
         Output("meal-draft", "data", allow_duplicate=True),
