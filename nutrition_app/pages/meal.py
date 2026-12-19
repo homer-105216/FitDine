@@ -8,6 +8,9 @@
 「這一餐」的草稿存在 layout 的 dcc.Store(id="meal-draft")，邏輯在 meal_draft.py；互動在 callbacks/meal.py。
 """
 
+import math
+from pathlib import Path
+
 from dash import dcc, html
 
 from ..components import choice_group, icon
@@ -15,7 +18,8 @@ from ..data.dishes import BENTO_TABS, GROUP_KEYS, GROUPS, MEAL_TABS, dish_per_10
 from ..data.foods import get_food, search_foods
 from ..goals import today_mascot
 from ..intake import MEALS, daily_totals, default_meal
-from ..meal_draft import bento_layout, grouped, totals
+from ..data.dishes import item_info
+from ..meal_draft import bento_layout, get_item, grouped, totals
 from ..nutrition import NUTRIENT_RULES
 from ..profiles import get_current_target
 
@@ -36,60 +40,160 @@ def unit_kcal(dish: dict) -> float:
 
 # --------------------------------------------------------------------------
 # 便當盒（畫面 2 與畫面 3 共用）
+#
+# 自由拖曳便當畫布：背景隔板僅供視覺參考，菜色可任意拖曳移動與縮放。
+# 面積與份數成正比（邊長 ∝ √(portion / full_portion)）：
+#   - main_base（主食）：portion = 1.25（250 g）時完整覆蓋左邊整個主食格（寬 52%、高 88%）
+#   - side（配菜）：portion = 1.0（1 碟）時約填滿右邊一個配菜格（寬 36%、高 26%）
+#   - main_top（主菜）：疊在主食上，可自由拖到任何位置
+# 菜色圖片：assets/dishes/<dish_id>.png（或 .webp、.jpg）存在時顯示透明去背圖，否則顯示圖示。
 # --------------------------------------------------------------------------
-def _bento_items(items: list[dict], removable: bool) -> list:
-    chips = []
-    for item in items:
-        content = [html.Span(item["icon"], className="bento-emoji"), html.Span(item["name"], className="bento-name")]
-        if removable:
-            chips.append(html.Button(content, id={"type": "bento-remove", "index": item["key"]}, n_clicks=0,
-                                     className="bento-item", title=f"移除{item['name']}"))
-        else:
-            chips.append(html.Div(content, className="bento-item"))
-    return chips
+DISH_IMAGE_DIR = Path(__file__).resolve().parents[2] / "assets" / "dishes"
+# (佔便當盒寬度 %, 佔便當盒高度 %, 滿格對應份數)
+PIECE_SPEC = {
+    "main_base": (52.0, 88.0, 1.25),   # 250 g（1.25 碗）完整覆蓋主食格
+    "main_top":  (42.0, 54.0, 1.0),
+    "side":      (36.0, 26.0, 1.0),
+    "soup":      (82.0, 82.0, 1.0),    # 相對於湯碗本身
+}
 
 
-def _cell(layout: dict, slots: list[str], label: str, class_name: str, removable: bool) -> html.Div:
-    items = [item for slot in slots for item in layout[slot]]
-    base = layout[slots[0]]
-    fill = min(sum(item["fill"] for item in base), 1.0) if base else 0
-    if len(slots) > 1:   # 大格：主食為底，主菜疊在上面
-        fill = max(fill, min(sum(item["fill"] for item in layout[slots[1]]) * 0.6, 1.0))
+def dish_image_by_id(dish_id: str) -> str | None:
+    for ext in ("png", "webp", "jpg"):
+        if (DISH_IMAGE_DIR / f"{dish_id}.{ext}").exists():
+            return f"/assets/dishes/{dish_id}.{ext}"
+    return None
+
+
+def dish_image(item: dict) -> str | None:
+    if item.get("kind") != "dish":
+        return None
+    return dish_image_by_id(item["id"])
+
+
+def food_piece(item: dict, layer: str, interactive: bool, selected: bool) -> html.Div:
+    src = dish_image(item)
+    base_w, base_h, full_portion = PIECE_SPEC.get(layer, PIECE_SPEC["side"])
+    scale = math.sqrt(max(float(item["portion"]), 0.05) / full_portion)
+    picture = (html.Img(src=src, alt=item["name"], className="piece-img", draggable="false") if src
+               else html.Span(item["icon"], className="piece-emoji"))
+    children = [html.Div(picture, className="piece-pic"),
+                html.Span(f"{item['grams']:,.0f} g", className="piece-grams")]
+    if interactive and selected:
+        children.append(html.Span(className="piece-handle", title="拖曳放大縮小", **{"aria-hidden": "true"}))
+    classes = ["food-piece", f"layer-{layer}"]
+    if src:
+        classes.append("has-img")
+    if interactive:
+        classes.append("is-interactive")
+        if layer != "soup":
+            classes.append("is-movable")
+    if selected:
+        classes.append("is-selected")
+    style = {"--base-w": base_w, "--base-h": base_h, "--scale": f"{scale:.3f}"}
+    if layer != "soup":
+        style["left"] = f"{item.get('x', 50)}%"
+        style["top"] = f"{item.get('y', 50)}%"
     return html.Div(
-        [html.Div(className="bento-fill", style={"height": f"{fill * 100:.0f}%"}),
-         html.Div(_bento_items(items, removable) or html.Span(label, className="bento-label"), className="bento-items")],
-        className=f"bento-cell {class_name}" + (" is-empty" if not items else ""),
+        children,
+        className=" ".join(classes),
+        title=item["name"],
+        style=style,
+        **{"data-key": item["key"], "data-base-w": base_w, "data-base-h": base_h,
+           "data-full-portion": full_portion, "data-portion": item["portion"],
+           "data-unit": item["unit"], "data-unit-g": item["unit_g"], "data-kcal": item["unit_kcal"]},
     )
 
 
-def bento_box(layout: dict, removable: bool = False, compact: bool = False) -> html.Div:
-    """左邊一大格主食（主菜疊在上面）、右邊直排三小格配菜，盒外一碗湯。"""
-    soup = layout["soup"]
+def bento_box(layout: dict, interactive: bool = False, compact: bool = False, selected: str | None = None) -> html.Div:
+    """左邊一大格主食、右邊直排三小格配菜（背景參考線），菜色可於畫布層自由拖曳擺放，盒外一碗湯。"""
+    box_pieces = [food_piece(item, item["layer"], interactive, item["key"] == selected)
+                  for item in layout.get("box", [])]
+    soup_pieces = [food_piece(item, "soup", interactive, item["key"] == selected)
+                   for item in layout.get("soup", [])]
+    bg_grid = html.Div(
+        [
+            html.Div(html.Span("主食（滿格約 250 g）", className="bento-label") if not box_pieces else None,
+                     className="bento-cell bento-main"),
+            html.Div([html.Div(html.Span(f"配菜 {i}", className="bento-label") if not box_pieces else None,
+                               className="bento-cell bento-side") for i in range(1, 4)],
+                     className="bento-sides"),
+        ],
+        className="bento-bg",
+        **{"aria-hidden": "true"},
+    )
     return html.Div(
         [
             html.Div(
-                [_cell(layout, ["main_base", "main_top"], "主食", "bento-main", removable),
-                 html.Div([_cell(layout, [slot], f"配菜 {index}", "bento-side", removable)
-                           for index, slot in enumerate(["side1", "side2", "side3"], start=1)],
-                          className="bento-sides")],
+                [bg_grid, html.Div(box_pieces, className="bento-canvas")],
                 className="bento-box",
             ),
-            html.Div([html.Div(_bento_items(soup, removable) or html.Span("湯", className="bento-label"),
-                               className="soup-items")],
-                     className="soup-bowl" + (" is-empty" if not soup else "")),
-            html.P(f"另加 {layout['extra']} 樣（便當盒放不下，仍會計入營養）", className="muted small bento-extra")
-            if layout.get("extra") else None,
+            html.Div(
+                html.Div(soup_pieces or html.Span("湯", className="bento-label"), className="bento-items"),
+                className="bento-cell soup-bowl" + ("" if soup_pieces else " is-empty"),
+            ),
         ],
-        className="bento-stage" + (" is-compact" if compact else ""),
+        className="bento-stage" + (" is-compact" if compact else " is-interactive" if interactive else ""),
     )
+
+
+def piece_toolbar(draft: dict | None, selected: str | None) -> html.Div:
+    """篩選便當菜色頁：選取中的菜色資訊與 −／＋／移除。"""
+    item = get_item(draft, selected) if selected else None
+    info = item_info(item) if item else None
+    if not info:
+        return html.P("按住便當裡的菜可自由拖曳位置；點一下菜色後拖曳右下角圓點即可放大縮小（主食滿格約 250 g）。",
+                      className="field-hint")
+    nutrients = info["nutrients"]
+    key = item["key"]
+    thumb_src = dish_image(item)
+    thumb = (html.Img(src=thumb_src, alt=info["name"], className="toolbar-thumb") if thumb_src
+             else html.Span(info["icon"], className="toolbar-emoji"))
+    return html.Div(
+        [
+            thumb,
+            html.Div(
+                [html.Strong(info["name"]),
+                 html.Span(f"{item['portion']:g} {info['unit']}・{info['grams']:,.0f} g・{nutrients['kcal']:,.0f} kcal",
+                           id="piece-live", className="piece-live", **{"data-key": key}),
+                 html.Span(f"蛋白質 {fmt(nutrients['protein_g'], 'g')}・脂肪 {fmt(nutrients['fat_g'], 'g')}・"
+                           f"碳水 {fmt(nutrients['carbs_g'], 'g')}・鈉 {fmt(nutrients['sodium_mg'], 'mg')}",
+                           className="food-sub")],
+                className="food-main",
+            ),
+            html.Div(
+                [html.Button("−", id={"type": "piece-step", "index": f"{key}|-"}, n_clicks=0, className="step-btn",
+                             title="縮小 0.25 份"),
+                 html.Button("＋", id={"type": "piece-step", "index": f"{key}|+"}, n_clicks=0, className="step-btn",
+                             title="放大 0.25 份"),
+                 html.Button(icon("trash"), id={"type": "bento-remove", "index": key}, n_clicks=0, className="icon-btn",
+                             title=f"移除{info['name']}")],
+                className="toolbar-actions",
+            ),
+        ],
+        className="card piece-toolbar",
+    )
+
+
+def bento_totals(draft: dict | None) -> html.Div | None:
+    meal = totals(draft or {"items": []})
+    if not (draft or {}).get("items"):
+        return None
+    cells = [("熱量", meal["kcal"], "kcal"), ("蛋白質", meal["protein_g"], "g"), ("脂肪", meal["fat_g"], "g"),
+             ("碳水", meal["carbs_g"], "g"), ("鈉", meal["sodium_mg"], "mg")]
+    return html.Div([html.Div([html.Span(label, className="muted"), html.Strong(fmt(value, unit))], className="ing-cell")
+                     for label, value, unit in cells], className="ing-grid bento-totals")
 
 
 # --------------------------------------------------------------------------
 # F3.2 篩選便當菜色
 # --------------------------------------------------------------------------
 def dish_card(dish: dict) -> html.Div:
+    src = dish_image_by_id(dish["dish_id"])
+    visual = (html.Img(src=src, alt=dish["name"], className="dish-thumb") if src
+              else html.Span(dish["icon"], className="dish-emoji"))
     return html.Div(
-        [html.Span(dish["icon"], className="dish-emoji"),
+        [visual,
          html.Strong(dish["name"]),
          html.Span(f"1 {dish['unit']}・{unit_kcal(dish):,.0f} kcal", className="food-sub"),
          html.Button(icon("plus"), id={"type": "bento-add", "index": dish["dish_id"]}, n_clicks=0,
@@ -112,9 +216,13 @@ def bento_page(query: dict) -> html.Div:
         [
             dcc.Store(id="draft-init", data={"route": "bento", "new": query.get("new") == "1",
                                              "restaurant": query.get("restaurant")}),
+            dcc.Store(id="bento-selected"),
+            dcc.Store(id="bento-resize"),
+            dcc.Store(id="bento-move"),
             html.Div(id="bento-restaurant"),
-            html.Div(bento_box(bento_layout({"items": []}), removable=True), id="bento-box-wrap"),
-            html.P("按菜色右上角的「＋」放進便當；點便當裡的菜可以移除。", className="field-hint"),
+            html.Div(bento_box(bento_layout({"items": []}), interactive=True), id="bento-box-wrap"),
+            html.Div(id="bento-totals"),
+            html.Div(piece_toolbar(None, None), id="piece-toolbar"),
             html.P(id="bento-message", className="form-error", role="alert"),
             choice_group("bento-tab", [(t, TAB_LABELS[t]) for t in BENTO_TABS], tab, variant="scroll"),
             html.Div(bento_grid(tab), id="bento-grid", className="dish-grid"),
@@ -156,7 +264,7 @@ def portion_row(item: dict) -> html.Div:
                              className="icon-btn", title=f"移除{item['name']}")],
                 className="portion-head",
             ),
-            dcc.Slider(id={"type": "portion-slider", "index": item["key"]}, min=0, max=1.5, step=0.25,
+            dcc.Slider(id={"type": "portion-slider", "index": item["key"]}, min=0, max=1.5, step=0.05,
                        value=item["portion"], marks=marks, included=True, className="portion-slider",
                        tooltip={"placement": "top", "always_visible": False}),
         ],

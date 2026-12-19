@@ -1057,18 +1057,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* 便當盒：左邊一大格主食、右邊直排三小格配菜、旁邊一碗湯 */
 .bento-stage { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
 .bento-box {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 8px;
+  position: relative;
   aspect-ratio: 1.45 / 1;
   padding: 10px;
   border-radius: 16px;
   background: linear-gradient(145deg, #d7b37a, #b98c4f);
   box-shadow: inset 0 0 0 3px rgba(120, 80, 30, .25), var(--shadow);
 }
+.bento-bg {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bento-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+}
 .bento-sides { display: grid; grid-template-rows: repeat(3, 1fr); gap: 8px; }
 .bento-cell {
   position: relative;
+  display: grid;
+  place-items: center;
   overflow: hidden;
   min-height: 0;
   border-radius: 10px;
@@ -1135,6 +1149,8 @@ button.bento-item:hover { background: #fff1f2; color: var(--danger); }
 }
 .dish-card strong { font-size: .95rem; }
 .dish-emoji { font-size: 1.6rem; line-height: 1.2; }
+.dish-thumb { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(60, 35, 10, .18)); }
+.toolbar-thumb { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(60, 35, 10, .2)); }
 .dish-add {
   position: absolute;
   top: 8px;
@@ -1209,6 +1225,119 @@ button.bento-item:hover { background: #fff1f2; color: var(--danger); }
 }
 .week-mascot { width: 32px; height: 32px; margin-top: 2px; }
 .week-mascot.is-empty { display: block; }
+
+/* 便當盒自由拖曳菜色：面積與份數成正比（寬高 = --base-w/h% × √(portion / full_portion)） */
+.soup-bowl { container-type: size; overflow: visible; }
+.food-piece {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--base-w) * var(--scale) * 1%);
+  height: calc(var(--base-h) * var(--scale) * 1%);
+  border-radius: 14px;
+  background: radial-gradient(circle at 35% 30%, #fffdf7, #f6e6c6);
+  box-shadow: 0 2px 6px rgba(120, 80, 30, .3);
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: width .16s ease, height .16s ease;
+}
+.bento-canvas .food-piece {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.food-piece.layer-main_base { z-index: 1; }
+.food-piece.layer-side { z-index: 2; }
+.food-piece.layer-main_top { z-index: 3; }
+.food-piece.has-img {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 12px;
+}
+.food-piece.is-interactive { cursor: pointer; }
+.food-piece.is-movable { cursor: grab; }
+.food-piece.is-dragging { cursor: grabbing; transition: none; z-index: 20; }
+.food-piece.is-resizing { transition: none; z-index: 20; }
+.food-piece.is-selected { outline: 2.5px dashed var(--accent); outline-offset: 2px; z-index: 10; }
+.piece-pic {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.food-piece.has-img .piece-pic { overflow: visible; border-radius: 0; }
+.piece-emoji { font-size: 56cqmin; line-height: 1; }
+.piece-img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(60, 35, 10, .28));
+}
+.piece-grams {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .95);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+  font-size: .66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.piece-handle {
+  position: absolute;
+  z-index: 3;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.piece-handle::before { content: ""; position: absolute; inset: -12px; }   /* 手指好按的範圍 */
+.soup-bowl .bento-items { display: grid; place-items: center; height: 100%; }
+/* 湯碗疊在便當盒右下角，手機上不會超出畫面 */
+.bento-stage { position: relative; display: block; padding-bottom: 62px; }
+.bento-stage .soup-bowl { position: absolute; right: -4px; bottom: 0; width: 88px; height: 88px; z-index: 2; }
+.bento-stage.is-compact { max-width: 380px; margin: 0 auto; }
+.piece-toolbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; }
+.toolbar-emoji { font-size: 2rem; }
+.piece-live { font-weight: 800; color: var(--primary); }
+.toolbar-actions { display: flex; align-items: center; gap: 6px; }
+.step-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--primary);
+  cursor: pointer;
+}
+.step-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.bento-totals { margin-top: -4px; }
 
 /* 其它、AI 助手 */
 .other-bar { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }

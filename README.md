@@ -76,7 +76,7 @@ python3 -m venv .venv
 | F1 | `/radar` | **健康餐雷達**（登入後第一頁）：只列出現在營業中的店家，可選半徑、類別，依距離或評分排序，即將休息會提醒 |
 | F1.1 | `/restaurant/<id>` | 店家資訊：營業狀態、一週營業時間、Google 地圖導航、到店集點 |
 | F2 | `/stamps` `/stamps/scan` `/stamps/claim` `/stamps/coupon/<id>` | **到店集點**：掃描店家 QR Code 集點、兌換優惠（展示用）、優惠券核銷 |
-| F3 | `/intake` → `/intake/bento` → `/intake/portion` → `/intake/done` | **營養紀錄**：選「便當」或「其它」→ 把菜放進便當盒 → 依分區新增菜色、用拉桿調份量 → 紀錄完成（吉祥物） |
+| F3 | `/intake` → `/intake/bento` → `/intake/portion` → `/intake/done` | **營養紀錄**：選「便當」或「其它」→ 把菜放進便當盒，拖曳圖片右下角圓點放大縮小（即時換算重量與營養）→ 依分區新增菜色、用拉桿微調 → 紀錄完成（吉祥物） |
 | F4 | `/intake/other` `/intake/ai` | 其它：常見外食、營養資料庫、手動輸入；成分面板；AI 助手（示範結果） |
 | F5 | `/intake/done`、`/goals` | 吉祥物：依當天營養目標顯示初階小怪獸／進化怪獸／疲憊小豬 |
 | 7 | `/goals` `/notifications` `/goals/achieved` | 營養目標：今日進度、7 天趨勢（含每日吉祥物）、自訂目標、更新體重；通知 |
@@ -95,7 +95,9 @@ python3 -m venv .venv
   營業時間未提供的 5 家店無法確認是否營業，不列入雷達。
 - **集點**（`stamps.py`）：店家營業中（或休息後 30 分鐘內）、同一家店每天 1 點、每人每天最多 3 點、有定位時需在 300 m 內。
   QR Code 內含以 `instance/secret_key` 簽章的網址，**每台電腦產生的 QR Code 不同**，展示時請用同一個網站的 `/dev/qrcodes`。
-- **份量換算**：克數 ＝ 拉桿份數 × 1 單位克數（白飯 1 碗 200 g、配菜 1 碟 100 g…）；菜色營養 ＝ 配方中各食材的營養加總。
+- **份量換算**：克數 ＝ 份數 × 1 單位克數（白飯 1 碗 200 g、配菜 1 碟 100 g…）；菜色營養 ＝ 配方中各食材的營養加總。
+  便當盒裡每樣菜的圖片面積與份數成正比（邊長 ∝ √份數），可拖曳放大縮小或按 −／＋，份數範圍 0.25–1.5（`assets/bento.js`）。
+  想換成真的菜色照片：把圖片存成 `assets/dishes/<dish_id>.png`（例如 `D01.png`），沒有圖片的菜色會顯示圖示。
   配方與單位克數為初步估算，可用 `python scripts/check_bento_dishes.py` 檢查。
 - **吉祥物**：熱量 > 目標 110% → 疲憊小豬；今日目標達成（熱量 ±10%、蛋白質達標、鈉與糖未超過上限）→ 進化怪獸；其餘 → 初階小怪獸。
 - **AI 助手**：本期未串接外部 API，按「辨識」會載入固定的示範結果；之後只需改 `nutrition_app/ai_vision.py`。
@@ -174,7 +176,7 @@ FitDine/
 │   ├── data/               讀取資料集：foods.py、restaurants.py、dishes.py
 │   ├── pages/              各頁面內容：一個功能分區一個檔案，提供 render(page, params, ctx)
 │   └── callbacks/          各頁面互動：一個功能分區一個檔案，提供 register_callbacks(app)
-├── assets/                 style.css、pwa.js、scanner.js、圖示、吉祥物（mascot/）、QR Code 掃描套件（vendor/）
+├── assets/                 style.css、pwa.js、scanner.js、bento.js（便當盒拖曳縮放）、圖示、吉祥物（mascot/）、QR Code 掃描套件（vendor/）
 ├── pwa/                    manifest、Service Worker、離線頁
 ├── scripts/                資料維護腳本
 ├── datasets/               raw（原始下載）、processed（轉換後）、curated（自行整理）

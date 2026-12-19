@@ -17,12 +17,42 @@ from .nutrition import NUTRIENT_RULES
 NUTRIENT_KEYS = list(NUTRIENT_RULES)
 SIDE_SLOTS = ["side1", "side2", "side3"]
 SLOT_LIMITS = {"main_base": 2, "main_top": 2, "side1": 1, "side2": 1, "side3": 1, "soup": 1}
+# 自由拖曳便當盒的預設初始位置（中心點佔便當盒的百分比 x%, y%）；放進去後使用者可任意拖曳
+DEFAULT_POSITIONS = {
+    "main_base": [(30.0, 50.0), (30.0, 50.0)],
+    "main_top": [(30.0, 48.0), (34.0, 56.0)],
+    "side1": [(77.5, 19.0)],
+    "side2": [(77.5, 50.0)],
+    "side3": [(77.5, 81.0)],
+}
 TAB_LIMIT_MESSAGES = {
     "主食": "主食最多放 2 種",
     "主菜": "主菜最多放 2 種",
-    "配菜": "三個配菜格都滿了，請先移除一樣",
+    "配菜": "配菜放不下更多了",
     "湯品": "湯品只能放 1 種",
 }
+
+
+def _default_xy(draft: dict, slot: str | None) -> tuple[float, float]:
+    """依分類回傳初始中心座標 (x%, y%)；超過預設格數時略微錯開方便拖曳。"""
+    if slot in DEFAULT_POSITIONS:
+        positions = DEFAULT_POSITIONS[slot]
+        idx = _slot_count(draft, slot)
+        return positions[min(idx, len(positions) - 1)]
+    # 自由放入的額外配菜：錯開放在中央偏右
+    extra_idx = sum(1 for item in draft["items"] if item.get("slot") != "soup")
+    return (55.0 + (extra_idx % 3) * 6.0, 32.0 + (extra_idx % 3) * 16.0)
+
+
+def _layer_of(group: str, tab: str | None, slot: str | None) -> str:
+    """圖層角色：決定預設大小與上下層疊順序（主食在底、配菜在中、主菜在飯上、湯在湯碗）。"""
+    if slot == "soup" or tab == "湯品" or group == "湯":
+        return "soup"
+    if slot == "main_base" or tab == "主食" or group == "飯麵":
+        return "main_base"
+    if slot == "main_top" or tab == "主菜" or (tab is None and group in {"肉", "魚"}):
+        return "main_top"
+    return "side"
 
 
 def new_draft(route: str = "bento", restaurant_id: str | None = None) -> dict:
@@ -81,13 +111,25 @@ def add_item(draft: dict, kind: str, item_id: str, *, group: str | None = None, 
             return draft, "找不到這項食材"
         group = group or food_group(food)
     slot = free_slot(draft, group, tab) if draft.get("route") == "bento" else None
-    if require_slot and slot is None:
-        return draft, TAB_LIMIT_MESSAGES.get(tab, "便當盒已經放滿了")
+    layer = _layer_of(group, tab, slot)
+    if require_slot and layer == "soup" and slot is None:
+        return draft, TAB_LIMIT_MESSAGES["湯品"]
+    x, y = _default_xy(draft, slot)
     key = f"i{draft.get('next', len(draft['items']) + 1)}"
     draft["next"] = draft.get("next", len(draft["items"]) + 1) + 1
-    draft["items"].append({"key": key, "kind": kind, "id": item_id, "group": group, "slot": slot,
-                           "portion": 1.0, "overrides": {}})
+    draft["items"].append({"key": key, "kind": kind, "id": item_id, "group": group, "slot": slot or layer,
+                           "layer": layer, "x": x, "y": y, "portion": 1.0, "overrides": {}})
     return draft, None
+
+
+def set_position(draft: dict, key: str, x: float, y: float) -> dict:
+    """更新便當盒內菜色的自由擺放座標（中心點 %）。"""
+    draft = copy.deepcopy(draft)
+    for item in draft["items"]:
+        if item["key"] == key:
+            item["x"] = round(max(6.0, min(float(x), 94.0)), 1)
+            item["y"] = round(max(8.0, min(float(y), 92.0)), 1)
+    return draft
 
 
 def remove_item(draft: dict, key: str) -> dict:
@@ -100,7 +142,7 @@ def set_portion(draft: dict, key: str, portion: float) -> dict:
     draft = copy.deepcopy(draft)
     for item in draft["items"]:
         if item["key"] == key:
-            item["portion"] = max(0.0, min(float(portion), 1.5))
+            item["portion"] = round(max(0.0, min(float(portion), 1.5)), 2)
     return draft
 
 
@@ -142,23 +184,25 @@ def counted_items(draft: dict) -> list[dict]:
 
 
 def bento_layout(draft: dict) -> dict:
-    """便當盒每一格放了什麼與填滿程度（只用來畫圖，不影響計算）。
+    """便當盒內自由擺放的菜色清單與湯品（只用來畫圖，不影響計算）。
 
-    回傳 {slot: [{"name", "icon", "fill"}]}，另有 "extra": 沒有位置的項目數。
-    大格以 1.5 碗飯為滿、小格以 1.5 碟為滿、湯碗以 1 碗為滿。
+    回傳 {"box": [便當盒內項目], "soup": [湯碗項目], "extra": 0}。
+    每個便當盒內項目皆帶有中心座標 (x%, y%) 與圖層 layer（main_base / side / main_top）。
     """
-    capacity = {"main_base": 300, "main_top": 300, "side1": 150, "side2": 150, "side3": 150, "soup": 250}
-    layout = {slot: [] for slot in capacity}
-    extra = 0
+    box_items, soup_items = [], []
     for item in draft.get("items", []):
         info = item_info(item)
         if not info:
             continue
         slot = item.get("slot")
-        if slot not in layout:
-            extra += 1
-            continue
-        layout[slot].append({"key": item["key"], "name": info["name"], "icon": info["icon"],
-                             "fill": min(info["grams"] / capacity[slot], 1.0)})
-    layout["extra"] = extra
-    return layout
+        layer = item.get("layer") or _layer_of(item.get("group", ""), None, slot)
+        unit_kcal = item_info({**item, "portion": 1})["nutrients"]["kcal"]   # 1 單位的熱量（拖曳時即時換算用）
+        entry = {**item, **info, "layer": layer, "unit_kcal": unit_kcal}
+        if layer == "soup":
+            soup_items.append(entry)
+        else:
+            if "x" not in entry or "y" not in entry:
+                dx, dy = DEFAULT_POSITIONS.get(slot, [(50.0, 50.0)])[0]
+                entry["x"], entry["y"] = dx, dy
+            box_items.append(entry)
+    return {"box": box_items, "soup": soup_items, "extra": 0}
