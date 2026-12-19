@@ -1,13 +1,15 @@
-"""營養紀錄 & 資料庫的回呼（Wireflow 8、8.1、10）。"""
+"""營養資料庫、手動輸入、今日紀錄清單的回呼（Wireflow 8.1、10；F3.1）。"""
+
+import json
 
 from dash import ALL, Input, Output, State, ctx, no_update
 
 from .. import auth
 from ..components import choice_id
 from ..data import get_food
-from ..intake import MEALS, add_log, delete_log
+from ..intake import MEALS, add_log, delete_log, log_items, list_logs
 from ..nutrition import nutrients_for_portion
-from ..pages.intake import food_results, intake_body, portion_panel
+from ..pages.intake import food_results, portion_panel, today_logs
 from .onboarding import error_list
 
 
@@ -99,11 +101,11 @@ def register_callbacks(app):
             return error_list(["請選擇餐別"]), no_update
         add_log(user_id, meal=meal, name=food["name"], nutrients=nutrients_for_portion(food, grams),
                 source="food", food_id=food_id, grams=grams)
-        return None, "/intake"
+        return None, "/intake/done"
 
-    # ---------------- 8 今日攝取 ----------------
+    # ---------------- 手動輸入（「其它」頁下方）----------------
     @app.callback(
-        Output("intake-body", "children", allow_duplicate=True),
+        Output("url", "pathname", allow_duplicate=True),
         Output("manual-error", "children"),
         Input("manual-submit", "n_clicks"),
         State("manual-name", "value"),
@@ -135,7 +137,7 @@ def register_callbacks(app):
         if errors:
             return no_update, error_list(errors)
         add_log(user_id, meal=meal, name=name, nutrients={"kcal": kcal_value, **numbers}, source="manual")
-        return intake_body(user_id), None
+        return "/intake/done", None
 
     @app.callback(
         Output("intake-body", "children", allow_duplicate=True),
@@ -148,4 +150,32 @@ def register_callbacks(app):
         if log_id is None or user_id is None:
             return no_update
         delete_log(user_id, int(log_id))
-        return intake_body(user_id)
+        details = today_logs(user_id)
+        details.open = True
+        return details
+
+    # ---------------- 重新編輯一整餐：載入明細到草稿，存檔時取代原紀錄 ----------------
+    @app.callback(
+        Output("meal-draft", "data", allow_duplicate=True),
+        Output("url", "pathname", allow_duplicate=True),
+        Output("url", "search", allow_duplicate=True),
+        Input({"type": "log-edit", "index": ALL}, "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def edit_log(_clicks):
+        log_id = clicked_value()
+        user_id = auth.current_user_id()
+        if log_id is None or user_id is None:
+            return no_update, no_update, no_update
+        log = next((row for row in list_logs(user_id) if row["id"] == int(log_id)), None)
+        if log is None:
+            return no_update, no_update, no_update
+        items = []
+        for index, row in enumerate(log_items(log["id"]), start=1):
+            items.append({"key": f"i{index}", "kind": "dish" if row["dish_id"] else "food",
+                          "id": row["dish_id"] or row["food_id"], "group": row["grp"], "slot": row["slot"],
+                          "portion": row["portion"], "overrides": json.loads(row["overrides"] or "{}")})
+        route = log["source"] if log["source"] in {"bento", "other"} else "other"
+        draft = {"route": route, "restaurant_id": log["restaurant_id"], "meal": log["meal"], "items": items,
+                 "next": len(items) + 1, "editing": log["id"]}
+        return draft, "/intake/portion", ""

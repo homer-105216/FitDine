@@ -5,8 +5,12 @@
   profiles  個人基本資料（Wireflow 3. 基本資料、11.1 個人設定）
   targets   每日營養目標的歷史紀錄；最新一筆為目前目標
             保留歷史，才能呈現「目標隨時間調整」（構想 3）
-  intake_logs 飲食紀錄（Wireflow 8）：來自營養資料庫或手動輸入
+  intake_logs 飲食紀錄：一筆＝一餐（便當、其它）或一項食物（營養資料庫、手動輸入）
             營養數值在新增當下就換算好存起來，日後資料庫更新也不影響舊紀錄
+            source：food 營養資料庫／manual 手動輸入／bento 便當／other 其它餐點／ai AI 辨識
+  intake_items 一餐的明細（便當的每樣菜、其它頁選的每樣餐點），用來重新編輯與畫便當縮圖
+  stamps    到店集點（F2）：同一使用者、同一店家、同一天只有一筆
+  coupons   兌換的優惠券（F2）：used_at 有值代表已使用
   friendships 好友關係（Wireflow 9）：pending 邀請中、accepted 已成為好友
             婉拒、取消、移除好友時直接刪除該列
 """
@@ -58,8 +62,9 @@ CREATE TABLE IF NOT EXISTS intake_logs (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     log_date   TEXT    NOT NULL,
     meal       TEXT    NOT NULL,
-    source     TEXT    NOT NULL CHECK (source IN ('food', 'manual')),
+    source     TEXT    NOT NULL CHECK (source IN ('food', 'manual', 'bento', 'other', 'ai')),
     food_id    TEXT,
+    restaurant_id TEXT,
     name       TEXT    NOT NULL,
     grams      REAL,
     kcal       REAL    NOT NULL DEFAULT 0,
@@ -72,6 +77,51 @@ CREATE TABLE IF NOT EXISTS intake_logs (
     created_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_intake_user_date ON intake_logs(user_id, log_date);
+
+CREATE TABLE IF NOT EXISTS intake_items (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    log_id     INTEGER NOT NULL REFERENCES intake_logs(id) ON DELETE CASCADE,
+    grp        TEXT    NOT NULL,              -- 分區：飯麵／蔬菜／肉／魚／水果／湯／其他
+    slot       TEXT,                          -- 便當位置：main_base／main_top／side1–3／soup
+    dish_id    TEXT,                          -- 便當菜色或常見餐點的 id
+    food_id    TEXT,                          -- 營養資料庫食材的 id
+    name       TEXT    NOT NULL,
+    portion    REAL    NOT NULL,              -- 拉桿份數
+    unit       TEXT    NOT NULL,              -- 碗、碟、份、片…
+    grams      REAL    NOT NULL,
+    overrides  TEXT    NOT NULL DEFAULT '{}', -- 成分面板的調整（JSON）
+    kcal       REAL    NOT NULL DEFAULT 0,
+    protein_g  REAL    NOT NULL DEFAULT 0,
+    fat_g      REAL    NOT NULL DEFAULT 0,
+    carbs_g    REAL    NOT NULL DEFAULT 0,
+    fiber_g    REAL    NOT NULL DEFAULT 0,
+    sodium_mg  REAL    NOT NULL DEFAULT 0,
+    sugar_g    REAL    NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_items_log ON intake_items(log_id);
+
+CREATE TABLE IF NOT EXISTS stamps (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    restaurant_id     TEXT    NOT NULL,
+    stamp_date        TEXT    NOT NULL,
+    stamped_at        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    location_verified INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (user_id, restaurant_id, stamp_date)
+);
+CREATE INDEX IF NOT EXISTS idx_stamps_user_date ON stamps(user_id, stamp_date);
+
+CREATE TABLE IF NOT EXISTS coupons (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reward_id    TEXT    NOT NULL,
+    code         TEXT    NOT NULL UNIQUE,
+    points_spent INTEGER NOT NULL,
+    created_at   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    expires_at   TEXT    NOT NULL,
+    used_at      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_coupons_user ON coupons(user_id);
 
 CREATE TABLE IF NOT EXISTS friendships (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -122,3 +172,39 @@ def _migrate(connection: sqlite3.Connection) -> None:
         # 好友代碼：分享給朋友用來加好友；第一次使用時才產生（friends.get_friend_code）
         connection.execute("ALTER TABLE users ADD COLUMN friend_code TEXT")
     connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_friend_code ON users(friend_code)")
+
+    # 期末版：intake_logs 的 source 加入 bento／other／ai，並新增 restaurant_id。
+    # SQLite 不能直接修改 CHECK 條件，所以建新表、複製資料、再改名（舊紀錄全部保留）。
+    log_columns = {row["name"] for row in connection.execute("PRAGMA table_info(intake_logs)")}
+    if "restaurant_id" not in log_columns:
+        connection.executescript(
+            """
+            CREATE TABLE intake_logs_new (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                log_date   TEXT    NOT NULL,
+                meal       TEXT    NOT NULL,
+                source     TEXT    NOT NULL CHECK (source IN ('food', 'manual', 'bento', 'other', 'ai')),
+                food_id    TEXT,
+                restaurant_id TEXT,
+                name       TEXT    NOT NULL,
+                grams      REAL,
+                kcal       REAL    NOT NULL DEFAULT 0,
+                protein_g  REAL    NOT NULL DEFAULT 0,
+                fat_g      REAL    NOT NULL DEFAULT 0,
+                carbs_g    REAL    NOT NULL DEFAULT 0,
+                fiber_g    REAL    NOT NULL DEFAULT 0,
+                sodium_mg  REAL    NOT NULL DEFAULT 0,
+                sugar_g    REAL    NOT NULL DEFAULT 0,
+                created_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+            );
+            INSERT INTO intake_logs_new (id, user_id, log_date, meal, source, food_id, name, grams,
+                kcal, protein_g, fat_g, carbs_g, fiber_g, sodium_mg, sugar_g, created_at)
+            SELECT id, user_id, log_date, meal, source, food_id, name, grams,
+                kcal, protein_g, fat_g, carbs_g, fiber_g, sodium_mg, sugar_g, created_at FROM intake_logs;
+            DROP TABLE intake_logs;
+            ALTER TABLE intake_logs_new RENAME TO intake_logs;
+            CREATE INDEX IF NOT EXISTS idx_intake_user_date ON intake_logs(user_id, log_date);
+            """
+        )
+    connection.execute("PRAGMA user_version = 2")

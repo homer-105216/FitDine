@@ -1,12 +1,12 @@
 """營養目標（Wireflow 7）、通知（7.1）、營養目標達成（7.1.1）。
 
-互動邏輯在 callbacks/goals.py。打卡、成就、報告（7.2–7.2.2）尚未製作。
+互動邏輯在 callbacks/goals.py。7 天趨勢每天下方顯示當天的吉祥物（F5）。
 """
 
 from dash import dcc, html
 
 from ..components import icon, page_placeholder
-from ..goals import build_notifications, is_achieved, logged_days
+from ..goals import build_notifications, is_achieved, logged_days, mascot_state
 from ..intake import daily_series, list_logs
 from ..nutrition import GOALS, NUTRIENT_RULES, summarize_intake
 from ..profiles import get_current_target, get_profile, get_target_history
@@ -33,10 +33,12 @@ def no_target() -> html.Div:
 # --------------------------------------------------------------------------
 # 7 營養目標
 # --------------------------------------------------------------------------
-def week_chart(user_id: int, target_kcal: float) -> html.Section:
-    """最近 7 天熱量達成率（100% 為目標線）。"""
+def week_chart(user_id: int, target) -> html.Section:
+    """最近 7 天熱量達成率（100% 為目標線），每天下方是當天的吉祥物。"""
+    target_kcal = target.kcal
     bars = []
     for day, totals, count in daily_series(user_id, 7):
+        mascot = mascot_state(summarize_intake([totals], target), bool(count)) if count else None
         ratio = totals["kcal"] / target_kcal if target_kcal else 0
         status = "empty" if not count else "over" if ratio > 1.1 else "reached" if ratio >= 0.9 else "remaining"
         bars.append(html.Div(
@@ -46,6 +48,8 @@ def week_chart(user_id: int, target_kcal: float) -> html.Section:
                                   style={"height": f"{min(ratio, 1.5) / 1.5 * 100:.0f}%"}),
                          className="week-track"),
                 html.Span(WEEKDAYS[day.weekday()], className="week-day"),
+                html.Img(src=mascot.png, alt=mascot.label, title=mascot.label, className="week-mascot")
+                if mascot else html.Span(className="week-mascot is-empty"),
             ],
             className="week-col",
             title=f"{day.month}/{day.day}：{totals['kcal']:,.0f} kcal",
@@ -56,7 +60,8 @@ def week_chart(user_id: int, target_kcal: float) -> html.Section:
             html.Div([html.H3("最近 7 天熱量"), html.Span(f"已記錄 {days} / 7 天", className="muted")],
                      className="section-head-inline"),
             html.Div(bars, className="week-chart"),
-            html.P("虛線為目標（100%）；綠色為達成（±10%），紅色為超過。", className="field-hint"),
+            html.P("虛線為目標（100%）；綠色為達成（±10%），紅色為超過。下方吉祥物：進化怪獸＝當天目標達成、"
+                   "粉紅小豬＝熱量超過 110%、小怪獸＝成長中。", className="field-hint"),
         ],
         className="card",
     )
@@ -167,7 +172,7 @@ def goals_body(user_id: int, message: str | None = None) -> html.Div:
                 + [nutrient_bar(key, item) for key, item in summary.items()],
                 className="card bars-card",
             ),
-            week_chart(user_id, target.kcal),
+            week_chart(user_id, target),
             target_card(user_id, target),
             adjust_form(target),
             weight_form(user_id),
@@ -233,7 +238,7 @@ def achieved_page(user_id: int) -> html.Div:
             html.Span(icon("goals"), className="celebrate-icon pending"),
             html.H2("今天還沒達標"),
             html.Ul([html.Li(text) for text in left + over]) if left or over else None,
-            dcc.Link("去記錄飲食", href="/foods", className="btn btn-block"),
+            dcc.Link("去記錄飲食", href="/intake", className="btn btn-block"),
         ],
         className="card celebrate",
     )

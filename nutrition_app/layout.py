@@ -5,7 +5,7 @@ RWD 版面：
   - 桌機（≥ 1024px）：左側導覽欄 + 標題列 + 較寬內容區
 登入流程頁（chrome="auth"）隱藏導覽，內容置中。
 頁面內容由 callbacks/navigation.py 依網址與登入狀態填入 #page-content。
-使用者資料存在伺服器端 SQLite，登入狀態存在 Flask session；只有定位結果存在瀏覽器（dcc.Store）。
+使用者資料存在伺服器端 SQLite，登入狀態存在 Flask session；定位結果與「這一餐」草稿存在瀏覽器（dcc.Store）。
 """
 
 from dash import dcc, html
@@ -20,6 +20,8 @@ def build_layout() -> html.Div:
             dcc.Location(id="url", refresh=False),
             # 瀏覽器定位結果（只存在這個分頁，關閉即清除；不送到資料庫）
             dcc.Store(id="user-location", storage_type="session"),
+            # 「這一餐」的草稿（紀錄流程各頁共用，見 meal_draft.py）；只存在這個分頁
+            dcc.Store(id="meal-draft", storage_type="session"),
             side_nav(),
             html.Div(
                 [top_bar(), html.Main(id="page-content", className="page")],

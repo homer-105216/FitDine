@@ -3,12 +3,12 @@
 from dash import dcc, html
 
 from .config import APP_TITLE
-from .routes import HUB_ITEMS, MODULES, NAV_ITEMS, Page
+from .routes import MODULES, NAV_ITEMS, Page
 
 # 功能分區 → 導覽圖示檔名（assets/icons/*.svg）
 MODULE_ICONS = {
-    "home": "home",
-    "map": "map",
+    "radar": "radar",
+    "stamps": "stamp",
     "intake": "intake",
     "goals": "goals",
     "social": "social",
@@ -37,7 +37,7 @@ def side_nav() -> html.Aside:
     """桌機（≥1024px）左側導覽欄。"""
     return html.Aside(
         [
-            dcc.Link([icon("heart", "brand-icon"), html.Span(APP_TITLE)], href="/", className="brand"),
+            dcc.Link([icon("heart", "brand-icon"), html.Span(APP_TITLE)], href="/radar", className="brand"),
             html.Nav(
                 [nav_link(path, label, module, "side-link") for path, label, module in NAV_ITEMS]
                 + [html.Hr(className="side-divider"),
@@ -89,29 +89,9 @@ def page_placeholder(page: Page, params: dict | None = None, ctx: dict | None = 
     )
 
 
-def hub_tiles(badges: dict | None = None) -> html.Div:
-    """首頁 Hub 的六個功能入口（Wireflow 5）；badges 為 {網址: 數字}，顯示在圖示右上角。"""
-    icons = {"/notifications": "bell", "/foods": "database"}
-    badges = badges or {}
-    return html.Div(
-        [
-            dcc.Link(
-                [html.Span([icon(icons.get(path, MODULE_ICONS[module])),
-                            html.Span(str(badges[path]), className="badge") if badges.get(path) else None],
-                           className="tile-icon"),
-                 html.Span(label)],
-                href=path,
-                className=f"hub-tile mod-{module}",
-            )
-            for path, label, module in HUB_ITEMS
-        ],
-        className="hub-grid",
-    )
-
-
 def not_found(pathname: str) -> html.Section:
     return html.Section(
-        [html.H2("找不到這個頁面"), html.P(pathname, className="muted"), dcc.Link("回到首頁", href="/", className="btn")],
+        [html.H2("找不到這個頁面"), html.P(pathname, className="muted"), dcc.Link("回到雷達", href="/radar", className="btn")],
         className="card placeholder-card",
     )
 
