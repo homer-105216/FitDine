@@ -10,11 +10,13 @@ from datetime import datetime
 from dash import dcc, html
 
 from ..components import choice_group, icon
-from ..config import DEFAULT_LOCATION, FAR_AWAY_M, TAIPEI
+from ..config import DEFAULT_LOCATION, FAR_AWAY_M
 from ..data.restaurants import (
     DAY_LABELS, categories, data_center, district_center, districts, distance_m, format_distance,
     get_restaurant, maps_url, nearby_open, next_opening, status_for, week_hours,
 )
+from .. import demo_clock
+from ..demo_clock import store_now
 from ..figures import CATEGORY_COLORS, radar_figure
 
 RADIUS_OPTIONS = [("500", "500 m"), ("1000", "1 km"), ("3000", "3 km"), ("5000", "5 km")]
@@ -92,7 +94,7 @@ def restaurant_row(row) -> dcc.Link:
 def radar_view(place: str | None, radius: str | None, cats: list | None, sort_by: str | None,
                location: dict | None, now: datetime | None = None):
     """回傳 (figure, 清單, 標題, 位置文字, 提醒)。"""
-    now = now or datetime.now(TAIPEI)
+    now = now or store_now()
     center = resolve_center(place, location)
     radius_m = float(radius or 1000)
     frame = nearby_open(center["lat"], center["lon"], radius_m, categories_=cats or [],
@@ -126,6 +128,51 @@ def radar_view(place: str | None, radius: str | None, cats: list | None, sort_by
     return figure, items, heading, center["label"], alerts
 
 
+
+# --------------------------------------------------------------------------
+# Demo 時間（展示用）
+# --------------------------------------------------------------------------
+def demo_status():
+    """回傳 (按鈕文字, 按鈕 class)。"""
+    if demo_clock.is_active():
+        return f"Demo 時間：{demo_clock.label()}", "demo-toggle is-active"
+    return "Demo 時間", "demo-toggle"
+
+
+def demo_panel() -> html.Div:
+    text, css = demo_status()
+    now = store_now()
+    return html.Div(
+        [
+            html.Button([icon("clock"), html.Span(text, id="demo-label")], id="demo-toggle", className=css,
+                        type="button", title="調整店家營業狀態使用的時間，方便展示"),
+            html.Div(
+                [
+                    html.P("把雷達、店家頁與集點的營業判斷調到指定時間，時間會從這裡繼續往前走。"
+                           "飲食紀錄的日期不受影響。", className="muted small"),
+                    html.Div([html.Button(name, id={"type": "demo-preset", "index": code}, n_clicks=0,
+                                          className="btn btn-small btn-outline", type="button")
+                              for code, name, _day, _time in demo_clock.PRESETS], className="demo-presets"),
+                    html.Div(
+                        [dcc.Dropdown(id="demo-day", options=[{"label": f"週{d}", "value": i}
+                                                              for i, d in enumerate(demo_clock.WEEKDAYS)],
+                                      value=now.weekday(), clearable=False, searchable=False, className="demo-day"),
+                         dcc.Dropdown(id="demo-hour", options=[{"label": f"{h:02d} 時", "value": h} for h in range(24)],
+                                      value=now.hour, clearable=False, searchable=False, className="demo-hm"),
+                         dcc.Dropdown(id="demo-minute", options=[{"label": f"{m:02d} 分", "value": m} for m in range(0, 60, 5)],
+                                      value=now.minute // 5 * 5, clearable=False, searchable=False, className="demo-hm"),
+                         html.Button("套用", id="demo-apply", className="btn btn-small", type="button")],
+                        className="demo-custom",
+                    ),
+                    html.Button("恢復實際時間", id="demo-reset", className="demo-reset", type="button"),
+                ],
+                id="demo-panel", className="demo-panel card stack-tight", hidden=True,
+            ),
+        ],
+        className="demo-clock",
+    )
+
+
 def radar_page() -> html.Div:
     cats = categories()
     figure, items, heading, label, alerts = radar_view(GPS, "1000", cats, "distance", None)
@@ -139,6 +186,8 @@ def radar_page() -> html.Div:
                 className="radar-toolbar",
             ),
             html.P(id="locate-status", className="muted small", role="status"),
+            demo_panel(),
+            dcc.Store(id="demo-clock"),
             choice_group("radar-place", [(GPS, "目前位置")] + districts(), GPS, variant="scroll"),
             html.Div([html.Span("搜尋半徑", className="field-label"), choice_group("radar-radius", RADIUS_OPTIONS, "1000")],
                      className="field"),
@@ -209,7 +258,7 @@ def detail_page(restaurant_id: str, user_id: int | None) -> html.Div:
     row = get_restaurant(restaurant_id)
     if row is None:
         return html.Section([html.H2("找不到這家店"), dcc.Link("回到雷達", href="/radar", className="btn")], className="card")
-    now = datetime.now(TAIPEI)
+    now = store_now()
     summary = store_summary(user_id, restaurant_id) if user_id else None
     stamp_text = (f"你在這家店已集點 {summary['count']} 次，最近一次 {summary['last']}" if summary and summary["count"]
                   else "你還沒在這家店集過點")
@@ -225,6 +274,8 @@ def detail_page(restaurant_id: str, user_id: int | None) -> html.Div:
                     html.Div([category_chip(row["category"]), html.Span(row["district"], className="chip")], className="chip-row"),
                     html.H2(row["name"], className="food-title"),
                     status_line(status_for(row, now)),
+                    html.P(f"目前以 Demo 時間（{demo_clock.label(now)}）判斷營業狀態", className="field-hint")
+                    if demo_clock.is_active() else None,
                     html.Div([html.Div([html.Span(label, className="muted"), html.Span(value)], className="info-row")
                               for label, value in info_rows], className="info-list"),
                     html.Div(

@@ -1,9 +1,10 @@
 """F1 健康餐雷達的回呼。"""
 
-from dash import Input, Output, State, no_update
+from dash import ALL, Input, Output, State, ctx, no_update
 
 from ..components import choice_id
-from ..pages.radar import picked_card, radar_view
+from .. import demo_clock
+from ..pages.radar import demo_status, picked_card, radar_view
 
 # 瀏覽器定位：進入雷達頁時自動定位一次（已有位置就略過），按「重新定位」時強制重新定位。
 # 結果寫入 user-location；失敗時寫入 {error: 訊息}，由伺服器端改用預設位置。
@@ -55,9 +56,10 @@ def register_callbacks(app):
         Input(choice_id("radar-sort"), "data"),
         Input("user-location", "data"),
         Input("radar-tick", "n_intervals"),
+        Input("demo-clock", "data"),
         prevent_initial_call=True,
     )
-    def update_radar(place, radius, cats, sort_by, location, _tick):
+    def update_radar(place, radius, cats, sort_by, location, _tick, _demo):
         return radar_view(place, radius, cats, sort_by, location)
 
     @app.callback(
@@ -86,3 +88,46 @@ def register_callbacks(app):
         Input("radar-expand", "n_clicks"),
         prevent_initial_call=True,
     )
+
+
+    # ---------------- Demo 時間 ----------------
+    app.clientside_callback(
+        "function (n, hidden) { return n ? !hidden : hidden; }",
+        Output("demo-panel", "hidden"),
+        Input("demo-toggle", "n_clicks"),
+        State("demo-panel", "hidden"),
+        prevent_initial_call=True,
+    )
+
+    @app.callback(
+        Output("demo-clock", "data"),
+        Output("demo-label", "children"),
+        Output("demo-toggle", "className"),
+        Output("demo-panel", "hidden", allow_duplicate=True),
+        Output("demo-day", "value"),
+        Output("demo-hour", "value"),
+        Output("demo-minute", "value"),
+        Input({"type": "demo-preset", "index": ALL}, "n_clicks"),
+        Input("demo-apply", "n_clicks"),
+        Input("demo-reset", "n_clicks"),
+        State("demo-day", "value"),
+        State("demo-hour", "value"),
+        State("demo-minute", "value"),
+        prevent_initial_call=True,
+    )
+    def change_demo_clock(_presets, _apply, _reset, day, hour, minute):
+        trigger = ctx.triggered_id
+        if not ctx.triggered or not ctx.triggered[0].get("value"):
+            return (no_update,) * 7
+        if isinstance(trigger, dict):
+            demo_clock.set_preset(trigger["index"])
+        elif trigger == "demo-apply":
+            try:
+                demo_clock.set_demo(int(day), f"{int(hour)}:{int(minute)}")
+            except (TypeError, ValueError):
+                return (no_update,) * 7
+        else:
+            demo_clock.clear_demo()
+        now = demo_clock.store_now()
+        text, css = demo_status()
+        return {"t": now.isoformat(), "active": demo_clock.is_active()}, text, css, True, now.weekday(), now.hour, now.minute // 5 * 5

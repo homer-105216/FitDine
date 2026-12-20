@@ -12,7 +12,8 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
-from ..config import RESTAURANT_FILE, TAIPEI
+from ..config import RESTAURANT_FILE
+from ..demo_clock import store_now
 from ..time_utils import opening_status
 
 DAY_COLUMNS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -63,7 +64,7 @@ def week_hours(row) -> list[str]:
 
 
 def status_for(row, now: datetime | None = None) -> dict:
-    return opening_status(week_hours(row), now or datetime.now(TAIPEI))
+    return opening_status(week_hours(row), now or store_now())
 
 
 def get_restaurant(restaurant_id: str) -> dict | None:
@@ -107,7 +108,7 @@ def nearby_open(lat: float, lon: float, radius_m: float, *, categories_: list[st
         frame = frame[frame["category"].isin(categories_)]
     frame["distance_m"] = distance_m(lat, lon, frame["lat"], frame["lon"])
     frame = frame[frame["distance_m"] <= radius_m]
-    now = now or datetime.now(TAIPEI)
+    now = now or store_now()
     statuses = [status_for(row, now) for _, row in frame.iterrows()]
     frame["status"] = [s["status"] for s in statuses]
     frame["closes_at"] = [s.get("closes_at", "") for s in statuses]
@@ -126,7 +127,7 @@ def next_opening(lat: float, lon: float, radius_m: float, now: datetime | None =
     frame = load_restaurants()
     if frame.empty:
         return None
-    now = now or datetime.now(TAIPEI)
+    now = now or store_now()
     frame = frame[distance_m(lat, lon, frame["lat"], frame["lon"]) <= radius_m]
     best = None
     for _, row in frame.iterrows():
