@@ -7,6 +7,7 @@
 - 存在登入 session 裡，只影響目前這個瀏覽器；登出或按「恢復實際時間」就取消。
 """
 
+import math
 from datetime import datetime, timedelta
 
 from flask import has_request_context, session
@@ -54,7 +55,7 @@ def set_demo(weekday: int, hhmm: str) -> datetime:
     now = real_now()
     target = (now + timedelta(days=int(weekday) - now.weekday())).replace(
         hour=hour, minute=minute, second=0, microsecond=0)
-    offset = int((target - now).total_seconds())
+    offset = math.ceil((target - now).total_seconds())   # 無條件進位，避免顯示成前一分鐘
     session[SESSION_KEY] = offset or 1   # 0 代表沒有設定，至少差 1 秒
     return target
 
