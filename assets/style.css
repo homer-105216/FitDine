@@ -1318,6 +1318,21 @@ button.bento-item:hover { background: #fff1f2; color: var(--danger); }
 .bento-stage { position: relative; display: block; padding-bottom: 62px; }
 .bento-stage .soup-bowl { position: absolute; right: -4px; bottom: 0; width: 88px; height: 88px; z-index: 2; }
 .bento-stage.is-compact { max-width: 380px; margin: 0 auto; }
+/* 湯碗裡的菜色：以湯碗為基準置中定位。
+   （原本放在 grid 中，寬高的 % 找不到可參照的高度，被算成 0 而看不到圖片） */
+.soup-bowl .bento-items { position: absolute; inset: 0; padding: 0; }
+.soup-bowl .food-piece { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+/* 有寫實照片時照片本身就是一碗湯，隱藏畫出來的碗邊 */
+.soup-bowl:has(.food-piece.has-img) { background: none; box-shadow: none; }
+.soup-bowl:has(.food-piece.has-img) .food-piece { width: calc(100% * var(--scale)); height: calc(100% * var(--scale)); }
+.bento-stage .soup-bowl { width: 100px; height: 100px; right: 6px; }
+.bento-stage { padding-bottom: 70px; }
+@media (min-width: 720px) {
+  .bento-stage .soup-bowl { width: 124px; height: 124px; right: 4px; }
+  .bento-stage { padding-bottom: 86px; }
+}
+.bento-stage.is-compact .soup-bowl { width: 80px; height: 80px; }
+.bento-stage.is-compact { padding-bottom: 54px; }
 .piece-toolbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; }
 .toolbar-emoji { font-size: 2rem; }
 .piece-live { font-weight: 800; color: var(--primary); }
@@ -1454,3 +1469,22 @@ button.bento-item:hover { background: #fff1f2; color: var(--danger); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Demo 時間 ---------- */
+.demo-clock { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.demo-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border: 1px dashed var(--line, #cbd5e1); border-radius: 999px;
+  background: transparent; color: var(--muted, #64748b); font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.demo-toggle .icon { width: 16px; height: 16px; }
+.demo-toggle.is-active { border: 1px solid #f59e0b; background: #fef3c7; color: #92400e; font-weight: 700; }
+.demo-panel { width: 100%; }
+.demo-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-presets .btn { margin-top: 0; }
+.demo-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.demo-custom .btn { margin-top: 0; }
+.demo-day { width: 110px; }
+.demo-reset { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.demo-panel[hidden] { display: none; }
+.demo-custom .demo-hm { width: 96px; }

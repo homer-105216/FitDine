@@ -23,6 +23,7 @@ import pandas as pd
 
 from .auth import load_secret_key
 from .config import REWARD_FILE, TAIPEI
+from .demo_clock import store_now
 from .data.restaurants import distance_m, get_restaurant, status_for
 from .db import transaction
 
@@ -64,12 +65,13 @@ def parse_short_code(code: str) -> tuple[str, str] | None:
 
 def claim(user_id: int, restaurant_id: str, token: str, location: dict | None = None,
           now: datetime | None = None) -> ClaimResult:
-    now = now or datetime.now(TAIPEI)
+    store_time = now or store_now()        # 營業時間判斷用（可被 Demo 時間調整）
+    now = now or datetime.now(TAIPEI)      # 集點日期、每日上限用實際時間
     restaurant = get_restaurant(restaurant_id or "")
     if restaurant is None or not hmac.compare_digest(stamp_token(restaurant_id), token or ""):
         return ClaimResult(False, "這不是 FitDine 的店家 QR Code，或 QR Code 已失效。")
 
-    status = status_for(restaurant, now)
+    status = status_for(restaurant, store_time)
     if status["status"] == "closed" and (status.get("minutes_since_close") or 10**9) > AFTER_CLOSE_GRACE_MIN:
         return ClaimResult(False, "店家目前不在營業時間，無法集點。", restaurant)
 
