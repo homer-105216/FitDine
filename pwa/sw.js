@@ -10,7 +10,7 @@
  *
  * 修改快取內容或策略時，請把 CACHE_VERSION 加 1，舊快取會在啟用新版時清除。
  */
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v6";
 const CACHE_NAME = `fitdine-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [

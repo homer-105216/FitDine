@@ -18,15 +18,21 @@ def today() -> date:
 
 
 def default_meal() -> str:
-    """依目前時間猜測餐別，作為表單預設值。"""
-    hour = datetime.now(TAIPEI).hour
-    if 4 <= hour < 10:
-        return "早餐"
-    if 10 <= hour < 14:
-        return "午餐"
-    if 17 <= hour < 21:
-        return "晚餐"
-    return "點心"
+    """依目前時間預選最接近的正餐（早餐 7:30、午餐 12:30、晚餐 18:30），使用者仍可自行改選。
+
+    使用 Demo 時間（若有設定），展示時切到中午就會預選午餐。點心只在使用者手動選擇時使用。
+    """
+    from .demo_clock import store_now
+
+    now = store_now()
+    minutes = now.hour * 60 + now.minute
+    centers = {"早餐": 7 * 60 + 30, "午餐": 12 * 60 + 30, "晚餐": 18 * 60 + 30}
+
+    def distance(center: int) -> int:
+        gap = abs(minutes - center)
+        return min(gap, 24 * 60 - gap)      # 跨午夜也算距離（例如 23:00 最接近晚餐）
+
+    return min(centers, key=lambda meal: distance(centers[meal]))
 
 
 def add_log(user_id: int, *, meal: str, name: str, nutrients: dict, source: str,

@@ -1488,3 +1488,23 @@ button.bento-item:hover { background: #fff1f2; color: var(--danger); }
 .demo-reset { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
 .demo-panel[hidden] { display: none; }
 .demo-custom .demo-hm { width: 96px; }
+
+/* 本週熱量：固定週一～週日，標示今天、未來日期淡化 */
+.week-date { font-size: .68rem; color: var(--muted); margin-top: -4px; }
+.week-col.is-today { background: #e8ffb1; border-radius: 12px; padding: 4px 0; }
+.week-col.is-today .week-day { color: var(--primary, #1f5e37); }
+.week-col.is-future { opacity: .45; }
+
+/* 便當盒：主食永遠在最底層（選取、拖曳、縮放時也不蓋住其他菜），拖出盒外時提示會移除 */
+.food-piece.layer-main_base,
+.food-piece.layer-main_base.is-selected,
+.food-piece.layer-main_base.is-dragging,
+.food-piece.layer-main_base.is-resizing { z-index: 1; }
+.food-piece.is-leaving { opacity: .45; filter: grayscale(.6); z-index: 30 !important; }
+.food-piece.is-leaving::after {
+  content: "放開即移除"; position: absolute; left: 50%; top: -30px; transform: translateX(-50%);
+  padding: 3px 10px; border-radius: 999px; background: var(--danger, #dc2626); color: #fff;
+  font-size: .72rem; font-weight: 800; white-space: nowrap;
+}
+.food-piece.is-removed { opacity: 0; transition: opacity .15s; }
+.soup-bowl .food-piece.is-dragging { z-index: 20; }

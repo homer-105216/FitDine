@@ -5,7 +5,8 @@
 專案架構參考課程範例 `BMSD_dash_demo`。
 
 - 資料集與 `BMSD_dash_demo` 改動說明：[`docs/資料集與架構來源說明.md`](docs/資料集與架構來源說明.md)
-- 期末改版的需求與設計：見組內共用的「FitDine 期末改版需求規格書」
+- 期末改版的需求與設計：[`docs/期末改版需求規格書.md`](docs/期末改版需求規格書.md)
+- 線上版：部署在 PythonAnywhere（見第 2 節），手機可安裝成 App 使用
 
 ---
 
@@ -69,7 +70,66 @@ python3 -m venv .venv
 
 ---
 
-## 2. 功能與頁面
+## 2. 部署與手機使用
+
+### 部署到 PythonAnywhere（免費 Beginner 帳號）
+
+網站本身不需要修改，`app.py` 已提供部署用的 `server`。
+
+1. 在自己的電腦把要上線的分支推上 GitHub（例如 `git push -u origin final-redesign`）。
+2. 註冊 PythonAnywhere Beginner 帳號，帳號名稱就是網址 `https://帳號.pythonanywhere.com`。
+3. 開一個 **Bash console**：
+   ```bash
+   git clone -b final-redesign https://github.com/homer-105216/FitDine.git
+   mkvirtualenv --python=python3.13 --system-site-packages fitdine
+   pip install -r FitDine/requirements.txt
+   ```
+4. **Web** 頁 → Add a new web app → **Manual configuration**（選同一版 Python），設定：
+   Source code 與 Working directory 都填 `/home/帳號/FitDine`，Virtualenv 填 `/home/帳號/.virtualenvs/fitdine`。
+5. 把 **WSGI configuration file** 的內容換成：
+   ```python
+   import sys
+   path = "/home/帳號/FitDine"
+   if path not in sys.path:
+       sys.path.insert(0, path)
+   from app import server as application
+   ```
+6. 打開 **Force HTTPS**，按 **Reload**。出錯時看同一頁的 **Error log**。
+
+**之後更新**：console 進到 `FitDine` 執行 `git pull`，再到 Web 頁按 Reload。
+
+**注意**
+
+- 免費網站 1 個月沒延長會停用，展示前到 Web 頁按延長按鈕。
+- 伺服器會建立自己的 `instance/`（資料庫與簽章金鑰），本機的帳號不會帶過去，要在線上重新註冊。
+- 店家 QR Code 的網址與簽章依網站而不同，**展示用的 QR Code 請從線上版的 `/dev/qrcodes` 產生**。
+
+### 安裝到手機（PWA）
+
+- **Android（Chrome）**：開啟網站 → 網址列的「安裝應用程式」，或右上角 ⋮ →「加到主畫面」
+- **iPhone（Safari）**：開啟網站 → 分享按鈕 →「加入主畫面」（iPhone 的 Chrome 無法安裝）
+
+安裝後從主畫面圖示開啟會進入健康餐雷達，長按圖示有「健康餐雷達、記錄這一餐、集點優惠、掃描店家 QR Code」捷徑。
+雷達、紀錄、集點都需要連到伺服器，離線時只會顯示離線頁。
+
+### 到店集點（掃描店家 QR Code）怎麼用
+
+1. **準備店家 QR Code**：開啟網站的 `/dev/qrcodes`（依行政區列出 301 家店），列印或用另一台裝置顯示。
+2. **手機掃描**：底部「集點」→「掃描店家 QR Code 集點」→ 允許使用相機 → 對準 QR Code，會自動跳到集點結果。
+   也可以直接用手機內建相機掃描，開啟網址後在已登入的瀏覽器完成集點。
+3. **相機不能用時**：在掃描頁下方「輸入店家代碼」，輸入 QR Code 下方的代碼（例如 `KH001-A1B2C3`）。
+4. 集點成功後可直接「記錄這一餐」，會帶入該店家開始選便當菜色。
+5. 點數夠了到「集點」頁兌換優惠券；結帳時出示優惠券頁，由店員按「店員確認使用」核銷。
+
+**集點條件**（不符合時會顯示原因）：店家營業中或休息後 30 分鐘內、同一家店每天 1 點、每人每天最多 3 點、
+手機有定位時需在店家 300 m 內（沒有定位仍可集點）。
+
+**展示小技巧**：晚上展示先在雷達頁設定「Demo 時間 → 平日午餐 12:00」，營業判斷就會改用中午；
+人不在店家附近時，挑雷達上離你最近的店家掃描，或在瀏覽器關閉定位權限，以免被 300 m 限制擋下。
+
+---
+
+## 3. 功能與頁面
 
 | 編號 | 網址 | 功能 |
 | --- | --- | --- |
@@ -77,10 +137,10 @@ python3 -m venv .venv
 | F1 | `/radar` | **健康餐雷達**（登入後第一頁）：只列出現在營業中的店家，可選半徑、類別，依距離或評分排序，即將休息會提醒 |
 | F1.1 | `/restaurant/<id>` | 店家資訊：營業狀態、一週營業時間、Google 地圖導航、到店集點 |
 | F2 | `/stamps` `/stamps/scan` `/stamps/claim` `/stamps/coupon/<id>` | **到店集點**：掃描店家 QR Code 集點、兌換優惠（展示用）、優惠券核銷 |
-| F3 | `/intake` → `/intake/bento` → `/intake/portion` → `/intake/done` | **營養紀錄**：選「便當」或「其它」→ 把菜放進便當盒，拖曳圖片右下角圓點放大縮小（即時換算重量與營養）→ 依分區新增菜色、用拉桿微調 → 紀錄完成（吉祥物） |
+| F3 | `/intake` → `/intake/bento` → `/intake/portion` → `/intake/done` | **營養紀錄**：選「便當」或「其它」→ 把菜色照片放進便當盒，可自由拖曳位置、拖出盒外即刪除、拖曳右下角圓點放大縮小（下方即時顯示整個便當的營養合計）→ 依分區新增菜色、用拉桿微調份量 → 選餐別（依時間預選最接近的正餐）→ 紀錄完成（吉祥物） |
 | F4 | `/intake/other` `/intake/ai` | 其它：常見外食、營養資料庫、手動輸入；成分面板；AI 助手（示範結果） |
 | F5 | `/intake/done`、`/goals` | 吉祥物：依當天營養目標顯示初階小怪獸／進化怪獸／疲憊小豬 |
-| 7 | `/goals` `/notifications` `/goals/achieved` | 營養目標：今日進度、7 天趨勢（含每日吉祥物）、自訂目標、更新體重；通知 |
+| 7 | `/goals` `/notifications` `/goals/achieved` | 營養目標：今日進度、本週熱量（固定週一～週日，含每日吉祥物）、自訂目標、更新體重；通知 |
 | 10、8.1 | `/foods` `/food/<id>` | 營養資料庫與詳細營養含量 |
 | 9 | `/social` `/social/ranking` | 交友系統：好友代碼、加好友、好友排名 |
 | 11–12 | `/settings…` `/logout` | 使用者設定、登出 |
@@ -96,10 +156,13 @@ python3 -m venv .venv
   營業時間未提供的 5 家店無法確認是否營業，不列入雷達。
 - **集點**（`stamps.py`）：店家營業中（或休息後 30 分鐘內）、同一家店每天 1 點、每人每天最多 3 點、有定位時需在 300 m 內。
   QR Code 內含以 `instance/secret_key` 簽章的網址，**每台電腦產生的 QR Code 不同**，展示時請用同一個網站的 `/dev/qrcodes`。
-- **份量換算**：克數 ＝ 份數 × 1 單位克數（白飯 1 碗 200 g、配菜 1 碟 100 g…）；菜色營養 ＝ 配方中各食材的營養加總。
-  便當盒裡每樣菜的圖片面積與份數成正比（邊長 ∝ √份數），可拖曳放大縮小或按 −／＋，份數範圍 0.25–1.5（`assets/bento.js`）。
-  想換成真的菜色照片：把圖片存成 `assets/dishes/<dish_id>.png`（例如 `D01.png`），沒有圖片的菜色會顯示圖示。
-  配方與單位克數為初步估算，可用 `python scripts/check_bento_dishes.py` 檢查。
+- **份量換算**：畫面只顯示份量，主食與湯品以「碗」、其他菜色以「份」計；背後以 克數 ＝ 份數 × 1 單位克數
+  （白飯 1 碗 200 g、配菜 1 份 100 g、滷蛋 1 份 55 g…）換算，菜色營養 ＝ 配方中各食材的營養加總。
+  每道菜 0.25–3 份：拖曳圖片右下角圓點可調到 1.5 份（圖片的最大尺寸），更多份量用 −／＋ 或調整頁的拉桿。
+  圖片面積與份數成正比（主食 1.25 碗約鋪滿主食格）；主食永遠在最下層，不會蓋住其他菜（`assets/bento.js`）。
+- **分區**：調整攝取狀況頁分成飯麵、蔬菜、肉類、魚、蛋與豆製品、水果、湯品、其他；滷蛋、豆干、豆腐歸在「蛋、豆製品」。
+- **菜色照片**：`assets/dishes/<dish_id>.png`（512×512 透明去背，例如 `D01.png`），沒有照片的菜色顯示圖示。
+  純色背景的照片可用 `python scripts/cutout_dish.py 原圖 輸出.png` 去背。配方與單位克數為初步估算，可用 `python scripts/check_bento_dishes.py` 檢查。
 - **吉祥物**：熱量 > 目標 110% → 疲憊小豬；今日目標達成（熱量 ±10%、蛋白質達標、鈉與糖未超過上限）→ 進化怪獸；其餘 → 初階小怪獸。
 - **AI 助手**：本期未串接外部 API，按「辨識」會載入固定的示範結果；之後只需改 `nutrition_app/ai_vision.py`。
 
@@ -111,11 +174,11 @@ python3 -m venv .venv
 | 768–1023px 平板 | 同手機，內容加寬 |
 | ≥ 1024px 桌機 | 左側導覽欄（含營養資料庫、設定、登出）取代底部分頁列 |
 
-PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App。手機安裝、定位、相機都需要 HTTPS（本機 `localhost` 除外）。
+PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App；手機安裝方式見第 2 節。手機安裝、定位、相機都需要 HTTPS（本機 `localhost` 除外）。
 
 ---
 
-## 3. 資料集
+## 4. 資料集
 
 詳細來源、欄位、處理方式與限制見 [`docs/資料集與架構來源說明.md`](docs/資料集與架構來源說明.md)。
 
@@ -140,6 +203,9 @@ PWA：Chrome／Edge 網址列右側的安裝圖示可把網站安裝成 App。�
 
 # 食藥署營養資料更新時：先把新檔放到 datasets/raw/FoodNutrition.json，再重新產生 foods.csv
 .venv\Scripts\python scripts\build_food_table.py
+
+# 新增菜色照片：把純色背景的俯拍照去背成 512×512 透明 PNG（需要先 pip install pillow）
+.venv\Scripts\python scripts\cutout_dish.py 原始照片.jpg assets\dishes\D16.png
 ```
 
 CSV 可以直接用文字編輯器修改（UTF-8），網站不用重新啟動（菜色表除外，需重新啟動）。
@@ -147,7 +213,7 @@ Excel 開啟後另存時請選「CSV UTF-8」，避免中文亂碼。
 
 ---
 
-## 4. 程式架構
+## 5. 程式架構
 
 ```
 FitDine/
@@ -175,10 +241,11 @@ FitDine/
 │   ├── friends.py          好友關係、排名分數
 │   ├── time_utils.py       營業時間解析與營業狀態
 │   │
-│   ├── data/               讀取資料集：foods.py、restaurants.py、dishes.py
+│   ├── data/               讀取資料集：foods.py、restaurants.py、dishes.py（便當菜色、分區、份量單位）
 │   ├── pages/              各頁面內容：一個功能分區一個檔案，提供 render(page, params, ctx)
 │   └── callbacks/          各頁面互動：一個功能分區一個檔案，提供 register_callbacks(app)
-├── assets/                 style.css、pwa.js、scanner.js、bento.js（便當盒拖曳縮放）、圖示、吉祥物（mascot/）、QR Code 掃描套件（vendor/）
+├── assets/                 style.css、pwa.js、scanner.js、bento.js（便當盒拖曳、縮放、拖出刪除）、圖示、吉祥物（mascot/）、
+│                           菜色照片（dishes/）、QR Code 掃描套件（vendor/）
 ├── pwa/                    manifest、Service Worker、離線頁
 ├── scripts/                資料維護腳本
 ├── datasets/               raw（原始下載）、processed（轉換後）、curated（自行整理）
@@ -213,7 +280,7 @@ FitDine/
 
 ---
 
-## 5. 開發說明
+## 6. 開發說明
 
 **新增或修改頁面**
 
@@ -230,5 +297,6 @@ FitDine/
   （例如分區改用 `data/dishes.py` 的 `GROUP_KEYS`）
 - 「這一餐」的草稿存在 `dcc.Store(id="meal-draft")`；拉桿只更新數字，分區只在新增、移除時重畫，避免回呼迴圈
 - 修改 `pwa/sw.js` 的快取內容後，請把 `CACHE_VERSION` 加 1
+- 份數上限在 `meal_draft.py` 的 `MAX_PORTION`；圖片最大尺寸在 `pages/meal.py` 的 `VISUAL_MAX` 與 `assets/bento.js` 的 `VISUAL_MAX`（兩處要一致）
 - `app.py` 以 debug 模式執行：存檔後伺服器自動重啟，瀏覽器請按 `Ctrl + F5`
 - 營養建議值與菜色營養僅供參考，頁面上已註明不取代醫師或營養師建議
