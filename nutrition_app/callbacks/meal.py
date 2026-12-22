@@ -14,7 +14,7 @@ from ..data.dishes import BENTO_TABS, GROUP_BY_KEY, food_group, get_dish, item_i
 from ..data.foods import get_food
 from ..data.restaurants import get_restaurant
 from ..intake import MEALS, default_meal, delete_log, save_meal
-from ..meal_draft import (add_item, bento_layout, counted_items, ensure, get_item, grouped, new_draft, remove_item,
+from ..meal_draft import (MAX_PORTION, add_item, bento_layout, counted_items, ensure, get_item, grouped, new_draft, remove_item,
                           set_overrides, set_portion, set_position)
 from ..pages.meal import (bento_box, bento_grid, bento_totals, detail_content, group_subtotal, item_label, other_grid,
                           picker_content, piece_toolbar, portion_sections, summary_panel)
@@ -95,6 +95,19 @@ def register_callbacks(app):
             return no_update
         return set_position(draft, change["key"], float(change.get("x", 50)), float(change.get("y", 50)))
 
+    # 把菜色拖出便當盒（或湯碗）→ 移除（assets/bento.js 在放開時寫入 bento-drop）
+    @app.callback(
+        Output("meal-draft", "data", allow_duplicate=True),
+        Output("bento-selected", "data", allow_duplicate=True),
+        Input("bento-drop", "data"),
+        State("meal-draft", "data"),
+        prevent_initial_call=True,
+    )
+    def drop_piece(change, draft):
+        if not change or not draft or not get_item(draft, change.get("key")):
+            return no_update, no_update
+        return remove_item(draft, change["key"]), None
+
     @app.callback(
         Output("meal-draft", "data", allow_duplicate=True),
         Input({"type": "piece-step", "index": ALL}, "n_clicks"),
@@ -110,7 +123,7 @@ def register_callbacks(app):
         if item is None:
             return no_update
         portion = float(item["portion"]) + (STEP if sign == "+" else -STEP)
-        return set_portion(draft, key, min(max(portion, STEP), 1.5))
+        return set_portion(draft, key, min(max(portion, STEP), MAX_PORTION))
 
     @app.callback(
         Output("bento-grid", "children"),

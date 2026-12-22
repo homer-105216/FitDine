@@ -6,8 +6,10 @@
 from dash import dcc, html
 
 from ..components import icon, page_placeholder
-from ..goals import build_notifications, is_achieved, logged_days, mascot_state
-from ..intake import daily_series, list_logs
+from ..goals import build_notifications, is_achieved, mascot_state
+from datetime import timedelta
+
+from ..intake import daily_series, list_logs, today
 from ..nutrition import GOALS, NUTRIENT_RULES, summarize_intake
 from ..profiles import get_current_target, get_profile, get_target_history
 from .intake import WEEKDAYS, fmt, nutrient_bar
@@ -34,13 +36,17 @@ def no_target() -> html.Div:
 # 7 營養目標
 # --------------------------------------------------------------------------
 def week_chart(user_id: int, target) -> html.Section:
-    """最近 7 天熱量達成率（100% 為目標線），每天下方是當天的吉祥物。"""
+    """本週（週一～週日）熱量達成率（100% 為目標線），每天下方是當天的吉祥物。"""
     target_kcal = target.kcal
+    now = today()
+    monday = now - timedelta(days=now.weekday())
+    series = daily_series(user_id, 7, end=monday + timedelta(days=6))
     bars = []
-    for day, totals, count in daily_series(user_id, 7):
+    for day, totals, count in series:
         mascot = mascot_state(summarize_intake([totals], target), bool(count)) if count else None
         ratio = totals["kcal"] / target_kcal if target_kcal else 0
         status = "empty" if not count else "over" if ratio > 1.1 else "reached" if ratio >= 0.9 else "remaining"
+        when = " is-today" if day == now else " is-future" if day > now else ""
         bars.append(html.Div(
             [
                 html.Span(f"{ratio:.0%}" if count else "—", className="week-value"),
@@ -48,20 +54,22 @@ def week_chart(user_id: int, target) -> html.Section:
                                   style={"height": f"{min(ratio, 1.5) / 1.5 * 100:.0f}%"}),
                          className="week-track"),
                 html.Span(WEEKDAYS[day.weekday()], className="week-day"),
+                html.Span(f"{day.month}/{day.day}", className="week-date"),
                 html.Img(src=mascot.png, alt=mascot.label, title=mascot.label, className="week-mascot")
                 if mascot else html.Span(className="week-mascot is-empty"),
             ],
-            className="week-col",
+            className="week-col" + when,
             title=f"{day.month}/{day.day}：{totals['kcal']:,.0f} kcal",
         ))
-    days = logged_days(user_id, 7)
+    days = sum(1 for _day, _totals, count in series if count)
     return html.Section(
         [
-            html.Div([html.H3("最近 7 天熱量"), html.Span(f"已記錄 {days} / 7 天", className="muted")],
+            html.Div([html.H3("本週熱量"), html.Span(f"{monday.month}/{monday.day}～{(monday + timedelta(days=6)).month}/"
+                                                 f"{(monday + timedelta(days=6)).day}・已記錄 {days} 天", className="muted")],
                      className="section-head-inline"),
             html.Div(bars, className="week-chart"),
-            html.P("虛線為目標（100%）；綠色為達成（±10%），紅色為超過。下方吉祥物：進化怪獸＝當天目標達成、"
-                   "粉紅小豬＝熱量超過 110%、小怪獸＝成長中。", className="field-hint"),
+            html.P("固定顯示週一到週日，底色標示今天。虛線為目標（100%）；綠色為達成（±10%），紅色為超過。下方吉祥物："
+                   "進化怪獸＝當天目標達成、粉紅小豬＝熱量超過 110%、小怪獸＝成長中。", className="field-hint"),
         ],
         className="card",
     )

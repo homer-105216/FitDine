@@ -19,14 +19,14 @@ from ..data.foods import get_food, search_foods
 from ..goals import today_mascot
 from ..intake import MEALS, daily_totals, default_meal
 from ..data.dishes import item_info
-from ..meal_draft import bento_layout, get_item, grouped, totals
+from ..meal_draft import MAX_PORTION, bento_layout, get_item, grouped, totals
 from ..nutrition import NUTRIENT_RULES
 from ..profiles import get_current_target
 
 TAB_LABELS = {"主食": "主食（澱粉）", "主菜": "主菜", "配菜": "配菜", "湯品": "湯品"}
 FOOD_TAB = "資料庫"
 ESTIMATE_NOTE = "份量與營養為估算值，僅供參考，不取代營養師建議。"
-PORTION_MARKS = {0: "0", 0.5: "0.5", 1: "1", 1.5: "1.5"}
+PORTION_MARKS = {0: "0", 1: "1", 2: "2", 3: "3"}
 
 
 def fmt(value, unit: str = "") -> str:
@@ -48,6 +48,7 @@ def unit_kcal(dish: dict) -> float:
 #   - main_top（主菜）：疊在主食上，可自由拖到任何位置
 # 菜色圖片：assets/dishes/<dish_id>.png（或 .webp、.jpg）存在時顯示透明去背圖，否則顯示圖示。
 # --------------------------------------------------------------------------
+VISUAL_MAX = 1.5      # 圖片最多放大到 1.5 份的大小；更多份量用 −／＋ 或拉桿調整
 DISH_IMAGE_DIR = Path(__file__).resolve().parents[2] / "assets" / "dishes"
 # (佔便當盒寬度 %, 佔便當盒高度 %, 滿格對應份數)
 PIECE_SPEC = {
@@ -74,11 +75,12 @@ def dish_image(item: dict) -> str | None:
 def food_piece(item: dict, layer: str, interactive: bool, selected: bool) -> html.Div:
     src = dish_image(item)
     base_w, base_h, full_portion = PIECE_SPEC.get(layer, PIECE_SPEC["side"])
-    scale = math.sqrt(max(float(item["portion"]), 0.05) / full_portion)
+    # 圖片面積與份數成正比，但最多放大到 VISUAL_MAX 份，避免 2～3 份時蓋住整個便當盒（份數仍可到 3）
+    scale = math.sqrt(min(max(float(item["portion"]), 0.05), VISUAL_MAX) / full_portion)
     picture = (html.Img(src=src, alt=item["name"], className="piece-img", draggable="false") if src
                else html.Span(item["icon"], className="piece-emoji"))
     children = [html.Div(picture, className="piece-pic"),
-                html.Span(f"{item['grams']:,.0f} g", className="piece-grams")]
+                html.Span(f"{item['portion']:g} {item['unit']}", className="piece-grams")]
     if interactive and selected:
         children.append(html.Span(className="piece-handle", title="拖曳放大縮小", **{"aria-hidden": "true"}))
     classes = ["food-piece", f"layer-{layer}"]
@@ -86,8 +88,7 @@ def food_piece(item: dict, layer: str, interactive: bool, selected: bool) -> htm
         classes.append("has-img")
     if interactive:
         classes.append("is-interactive")
-        if layer != "soup":
-            classes.append("is-movable")
+        classes.append("is-movable")      # 湯品也能拖出湯碗來移除
     if selected:
         classes.append("is-selected")
     style = {"--base-w": base_w, "--base-h": base_h, "--scale": f"{scale:.3f}"}
@@ -99,7 +100,7 @@ def food_piece(item: dict, layer: str, interactive: bool, selected: bool) -> htm
         className=" ".join(classes),
         title=item["name"],
         style=style,
-        **{"data-key": item["key"], "data-base-w": base_w, "data-base-h": base_h,
+        **{"data-key": item["key"], "data-layer": layer, "data-base-w": base_w, "data-base-h": base_h,
            "data-full-portion": full_portion, "data-portion": item["portion"],
            "data-unit": item["unit"], "data-unit-g": item["unit_g"], "data-kcal": item["unit_kcal"]},
     )
@@ -138,13 +139,12 @@ def bento_box(layout: dict, interactive: bool = False, compact: bool = False, se
 
 
 def piece_toolbar(draft: dict | None, selected: str | None) -> html.Div:
-    """篩選便當菜色頁：選取中的菜色資訊與 −／＋／移除。"""
+    """篩選便當菜色頁：選取中的菜色名稱、份量與 −／＋／移除（營養只在下方顯示整個便當的合計）。"""
     item = get_item(draft, selected) if selected else None
     info = item_info(item) if item else None
     if not info:
-        return html.P("按住便當裡的菜可自由拖曳位置；點一下菜色後拖曳右下角圓點即可放大縮小（主食滿格約 250 g）。",
+        return html.P("按住菜色可拖曳位置，拖出便當盒就會移除；點一下菜色後拖曳右下角圓點即可放大縮小。",
                       className="field-hint")
-    nutrients = info["nutrients"]
     key = item["key"]
     thumb_src = dish_image(item)
     thumb = (html.Img(src=thumb_src, alt=info["name"], className="toolbar-thumb") if thumb_src
@@ -154,18 +154,15 @@ def piece_toolbar(draft: dict | None, selected: str | None) -> html.Div:
             thumb,
             html.Div(
                 [html.Strong(info["name"]),
-                 html.Span(f"{item['portion']:g} {info['unit']}・{info['grams']:,.0f} g・{nutrients['kcal']:,.0f} kcal",
-                           id="piece-live", className="piece-live", **{"data-key": key}),
-                 html.Span(f"蛋白質 {fmt(nutrients['protein_g'], 'g')}・脂肪 {fmt(nutrients['fat_g'], 'g')}・"
-                           f"碳水 {fmt(nutrients['carbs_g'], 'g')}・鈉 {fmt(nutrients['sodium_mg'], 'mg')}",
-                           className="food-sub")],
+                 html.Span(f"{item['portion']:g} {info['unit']}", id="piece-live", className="piece-live",
+                           **{"data-key": key})],
                 className="food-main",
             ),
             html.Div(
                 [html.Button("−", id={"type": "piece-step", "index": f"{key}|-"}, n_clicks=0, className="step-btn",
-                             title="縮小 0.25 份"),
+                             title="減少 0.25 份"),
                  html.Button("＋", id={"type": "piece-step", "index": f"{key}|+"}, n_clicks=0, className="step-btn",
-                             title="放大 0.25 份"),
+                             title="增加 0.25 份"),
                  html.Button(icon("trash"), id={"type": "bento-remove", "index": key}, n_clicks=0, className="icon-btn",
                              title=f"移除{info['name']}")],
                 className="toolbar-actions",
@@ -219,6 +216,7 @@ def bento_page(query: dict) -> html.Div:
             dcc.Store(id="bento-selected"),
             dcc.Store(id="bento-resize"),
             dcc.Store(id="bento-move"),
+            dcc.Store(id="bento-drop"),
             html.Div(id="bento-restaurant"),
             html.Div(bento_box(bento_layout({"items": []}), interactive=True), id="bento-box-wrap"),
             html.Div(id="bento-totals"),
@@ -237,20 +235,20 @@ def bento_page(query: dict) -> html.Div:
 # F3.3 調整攝取狀況
 # --------------------------------------------------------------------------
 def item_label(item: dict) -> str:
-    return f"{item['portion']:g} {item['unit']}・{item['grams']:,.0f} g・{item['nutrients']['kcal']:,.0f} kcal"
+    """只顯示份量（碗／份）；營養只在下方「這一餐的營養」顯示合計。"""
+    return f"{item['portion']:g} {item['unit']}"
 
 
 def group_subtotal(items: list[dict]) -> str:
     if not items:
         return "尚未新增"
-    kcal = sum(item["nutrients"]["kcal"] for item in items)
-    return f"{len(items)} 樣・約 {kcal:,.0f} kcal"
+    return f"{len(items)} 樣"
 
 
 def portion_row(item: dict) -> html.Div:
     dish = get_dish(item["id"]) if item["kind"] == "dish" else None
     adjustable = bool(dish and len(dish["components"]) or dish and dish["extra_sodium_mg"])
-    marks = {**PORTION_MARKS, 1.5: f"1.5 {item['unit']}"}
+    marks = {**PORTION_MARKS, 3: f"3 {item['unit']}"}
     return html.Div(
         [
             html.Div(
@@ -264,7 +262,7 @@ def portion_row(item: dict) -> html.Div:
                              className="icon-btn", title=f"移除{item['name']}")],
                 className="portion-head",
             ),
-            dcc.Slider(id={"type": "portion-slider", "index": item["key"]}, min=0, max=1.5, step=0.05,
+            dcc.Slider(id={"type": "portion-slider", "index": item["key"]}, min=0, max=MAX_PORTION, step=0.05,
                        value=item["portion"], marks=marks, included=True, className="portion-slider",
                        tooltip={"placement": "top", "always_visible": False}),
         ],
@@ -331,7 +329,8 @@ def portion_page() -> html.Div:
             html.Div(id="portion-sections", className="stack"),
             html.Div(id="portion-summary"),
             html.Section([html.Span("餐別", className="field-label"),
-                          html.Div(choice_group("portion-meal", MEALS, default_meal()), id="portion-meal-wrap")],
+                          html.Div(choice_group("portion-meal", MEALS, default_meal()), id="portion-meal-wrap"),
+                          html.P("已依目前時間預選最接近的餐別，可以自行改選。", className="field-hint")],
                          className="card stack-tight"),
             html.Div(id="portion-error", className="form-error", role="alert"),
             html.Div(html.Button("確認送出", id="portion-submit", className="btn btn-block"), className="sticky-bar"),

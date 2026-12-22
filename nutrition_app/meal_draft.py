@@ -16,6 +16,7 @@ from .nutrition import NUTRIENT_RULES
 
 NUTRIENT_KEYS = list(NUTRIENT_RULES)
 SIDE_SLOTS = ["side1", "side2", "side3"]
+MAX_PORTION = 3.0     # 每道菜最多 3 份（便當盒拖曳、−／＋、拉桿共用）
 SLOT_LIMITS = {"main_base": 2, "main_top": 2, "side1": 1, "side2": 1, "side3": 1, "soup": 1}
 # 自由拖曳便當盒的預設初始位置（中心點佔便當盒的百分比 x%, y%）；放進去後使用者可任意拖曳
 DEFAULT_POSITIONS = {
@@ -78,7 +79,7 @@ def free_slot(draft: dict, group: str, tab: str | None = None) -> str | None:
         candidates = ["main_top"] if tab == "主菜" else ["main_top"] + SIDE_SLOTS
     elif tab == "湯品" or (tab is None and group == "湯"):
         candidates = ["soup"]
-    elif tab == "配菜" or (tab is None and group in {"蔬菜", "水果"}):
+    elif tab == "配菜" or (tab is None and group in {"蔬菜", "水果", "蛋豆"}):
         candidates = SIDE_SLOTS
     else:
         return None
@@ -142,7 +143,7 @@ def set_portion(draft: dict, key: str, portion: float) -> dict:
     draft = copy.deepcopy(draft)
     for item in draft["items"]:
         if item["key"] == key:
-            item["portion"] = round(max(0.0, min(float(portion), 1.5)), 2)
+            item["portion"] = round(max(0.0, min(float(portion), MAX_PORTION)), 2)
     return draft
 
 
