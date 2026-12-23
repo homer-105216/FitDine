@@ -149,7 +149,7 @@ def demo_panel() -> html.Div:
             html.Div(
                 [
                     html.P("把雷達、店家頁與集點的營業判斷調到指定時間，時間會從這裡繼續往前走。"
-                           "飲食紀錄的日期不受影響。", className="muted small"),
+                           "飲食紀錄的日期不受影響。開啟期間，到店集點不檢查與店家的距離。", className="muted small"),
                     html.Div([html.Button(name, id={"type": "demo-preset", "index": code}, n_clicks=0,
                                           className="btn btn-small btn-outline", type="button")
                               for code, name, _day, _time in demo_clock.PRESETS], className="demo-presets"),

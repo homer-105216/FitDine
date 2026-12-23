@@ -133,7 +133,7 @@ def scan_page() -> html.Div:
                 className="card stack-tight",
             ),
             html.P("集點規則：店家營業中（或休息後 30 分鐘內）、同一家店每天 1 點、每人每天最多 3 點；"
-                   "有開啟定位時需在店家 300 公尺內。", className="field-hint"),
+                   "有開啟定位時需在店家 300 公尺內（開啟 Demo 時間時不檢查距離）。", className="field-hint"),
         ],
         className="stack",
     )

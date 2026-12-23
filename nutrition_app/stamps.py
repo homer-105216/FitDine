@@ -9,7 +9,8 @@ QR Code 內容是一個網址：<網站>/stamps/claim?r=KH001&t=<簽章>
   2. 店家營業中、即將休息，或最後一段營業結束後 30 分鐘內；營業時間未提供的店家一律允許
   3. 同一使用者、同一店家、同一天只能集 1 點
   4. 同一使用者每天最多 3 點
-  5. 有定位時，與店家距離須在 300 m 內；沒有定位仍可集點，但記為未驗證位置
+  5. 有定位時，與店家距離須在 300 m 內；沒有定位仍可集點，但記為未驗證位置。
+     開啟 Demo 時間（展示模式）時略過距離檢查，同樣記為未驗證位置。
 點數 ＝ 集點筆數 − 已兌換花費的點數（即時計算，不另外存）。
 """
 
@@ -23,6 +24,7 @@ import pandas as pd
 
 from .auth import load_secret_key
 from .config import REWARD_FILE, TAIPEI
+from . import demo_clock
 from .demo_clock import store_now
 from .data.restaurants import distance_m, get_restaurant, status_for
 from .db import transaction
@@ -65,6 +67,7 @@ def parse_short_code(code: str) -> tuple[str, str] | None:
 
 def claim(user_id: int, restaurant_id: str, token: str, location: dict | None = None,
           now: datetime | None = None) -> ClaimResult:
+    now_given = now is not None
     store_time = now or store_now()        # 營業時間判斷用（可被 Demo 時間調整）
     now = now or datetime.now(TAIPEI)      # 集點日期、每日上限用實際時間
     restaurant = get_restaurant(restaurant_id or "")
@@ -76,7 +79,8 @@ def claim(user_id: int, restaurant_id: str, token: str, location: dict | None = 
         return ClaimResult(False, "店家目前不在營業時間，無法集點。", restaurant)
 
     verified = 0
-    if location and location.get("lat") is not None:
+    demo_mode = now_given is False and demo_clock.is_active()   # 展示時不受 300 m 限制
+    if location and location.get("lat") is not None and not demo_mode:
         distance = float(distance_m(location["lat"], location["lon"], restaurant["lat"], restaurant["lon"]))
         if distance > MAX_DISTANCE_M:
             return ClaimResult(False, f"你距離店家約 {distance:,.0f} m，請到店內再掃描（需在 {MAX_DISTANCE_M} m 內）。",
